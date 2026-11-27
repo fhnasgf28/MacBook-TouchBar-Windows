@@ -1,4 +1,4 @@
-﻿# Touch Bar for Windows (MacBook Pro Edition)
+# Touch Bar for Windows (MacBook Pro Edition)
 
 <p align="center">
   <a href="https://github.com/Gleb200/MacBook-TouchBar-Windows/releases"><img src="https://img.shields.io/badge/release-v1.0.1-blue.svg" alt="Release" /></a>
