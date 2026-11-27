@@ -1,20 +1,20 @@
 using System;
-using System.Management;
 
-class Program
+namespace TestLocator
 {
-    static void Main()
+    class Program
     {
-        try
+        static int Main()
         {
-            var watcher = new ManagementEventWatcher(new ManagementScope(@"root\wmi"), new WqlEventQuery("SELECT * FROM WmiMonitorBrightnessEvent"));
-            watcher.Start();
-            Console.WriteLine("WmiMonitorBrightnessEvent watcher started successfully!");
-            watcher.Stop();
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine("WmiMonitorBrightnessEvent NOT supported: " + ex.Message);
+            try
+            {
+                return AgyTelemetryVerifier.RunAll();
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("[FAIL] " + ex);
+                return 1;
+            }
         }
     }
 }
