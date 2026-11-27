@@ -403,6 +403,10 @@ namespace DFRContentHost.ViewModels
         public ObservableCollection<AppWindowInfo> RunningApps { get; }
         public TelemetryViewModel Telemetry { get; }
         public AgyTelemetryViewModel AgyTelemetry { get; }
+        public AmbientProgressViewModel AmbientFocus { get; }
+
+        public bool ShowNormalClockText => !(AmbientFocus?.HasClockOverride ?? false);
+        public bool ShowAmbientBar => IsNormalModeVisible && (AmbientFocus?.IsBarVisible ?? false);
 
         // Adaptive Dock Tabs & Horizontal Touch Scrolling
         private double _availableDockWidth = 500.0;
@@ -563,6 +567,7 @@ namespace DFRContentHost.ViewModels
             {
                 this.RaiseAndSetIfChanged(ref _isTouchIdOverlayVisible, value);
                 this.RaisePropertyChanged(nameof(IsNormalModeVisible));
+                this.RaisePropertyChanged(nameof(ShowAmbientBar));
                 if (value)
                 {
                     StartTouchIdArrowAnimation();
@@ -663,9 +668,15 @@ namespace DFRContentHost.ViewModels
                         case "Battery": IsBatteryWidgetEnabled = w.Enabled; break;
                         case "CpuTemp": IsCpuTempWidgetEnabled = w.Enabled; break;
                         case "Power": IsPowerWidgetEnabled = w.Enabled; break;
+                        case "AmbientBar":
+                            if (AmbientFocus != null) AmbientFocus.IsWidgetEnabled = w.Enabled;
+                            break;
                     }
                 }
             }
+
+            AmbientFocus?.ApplyConfiguredPreset(config.AmbientBarPreset);
+            this.RaisePropertyChanged(nameof(ShowAmbientBar));
 
             AgyTelemetry?.SetVisibilityState(IsAgyUsageWidgetEnabled, ShowAgyUsageWidget);
             try { BridgeFrameBufferPlatform.TopLevel?.Invalidate(default); } catch { }
@@ -679,12 +690,30 @@ namespace DFRContentHost.ViewModels
             Instance = this;
             FnKeyViewModel = new FunctionRowButtonCollectionViewModel();
             FnKeyViewModel.WhenAnyValue(x => x.FnVisible)
-                .Subscribe(_ => this.RaisePropertyChanged(nameof(IsNormalModeVisible)));
+                .Subscribe(_ =>
+                {
+                    this.RaisePropertyChanged(nameof(IsNormalModeVisible));
+                    this.RaisePropertyChanged(nameof(ShowAmbientBar));
+                });
             SmtcViewModel = new SystemMediaTransportControlViewModel();
             Companion = new CompanionViewModel(SmtcViewModel);
             RunningApps = new ObservableCollection<AppWindowInfo>();
             Telemetry = new TelemetryViewModel();
             AgyTelemetry = new AgyTelemetryViewModel();
+            AmbientFocus = new AmbientProgressViewModel();
+            AmbientFocus.WhenAnyValue(x => x.HasClockOverride)
+                .Subscribe(_ => this.RaisePropertyChanged(nameof(ShowNormalClockText)));
+            AmbientFocus.WhenAnyValue(x => x.IsBarVisible)
+                .Subscribe(_ => this.RaisePropertyChanged(nameof(ShowAmbientBar)));
+            AmbientFocus.PresetChangedByUser += preset =>
+            {
+                var cfg = Models.ConfigManager.Instance.Current;
+                if (cfg != null)
+                {
+                    cfg.AmbientBarPreset = preset;
+                    Models.ConfigManager.Instance.Save(cfg);
+                }
+            };
             Telemetry.WhenAnyValue(x => x.IsCpuTempAvailable)
                 .Subscribe(_ => this.RaisePropertyChanged(nameof(ShowCpuTempWidget)));
             Telemetry.WhenAnyValue(x => x.IsBatteryPresent)

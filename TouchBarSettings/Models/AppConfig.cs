@@ -57,6 +57,7 @@ namespace TouchBarSettings.Models
         // 3. Widgets & Overlays
         public List<WidgetConfigItem> Widgets { get; set; } = new List<WidgetConfigItem>();
         public string CpuTempSource { get; set; } = "Auto"; // "Auto", "WMFOnly", "Disabled"
+        public string AmbientBarPreset { get; set; } = "25m"; // "25m", "60m", "Off"
 
         public bool OverlayTouchIdPrompt { get; set; } = true;
         public bool OverlayUacDialogs { get; set; } = true;
@@ -75,7 +76,8 @@ namespace TouchBarSettings.Models
                 new WidgetConfigItem { Id = "Clock", Name = "Часы (Время)", Enabled = true, Order = 5 },
                 new WidgetConfigItem { Id = "Battery", Name = "Уровень батареи", Enabled = true, Order = 6 },
                 new WidgetConfigItem { Id = "CpuTemp", Name = "Температура CPU", Enabled = true, Order = 7 },
-                new WidgetConfigItem { Id = "Power", Name = "Кнопка питания / Меню", Enabled = true, Order = 8 }
+                new WidgetConfigItem { Id = "Power", Name = "Кнопка питания / Меню", Enabled = true, Order = 8 },
+                new WidgetConfigItem { Id = "AmbientBar", Name = "Ambient Progress Bar (2px Focus)", Enabled = true, Order = 9 }
             };
             return config;
         }
@@ -182,6 +184,23 @@ namespace TouchBarSettings.Models
                     Name = "AGY Live Usage (Model & Tokens)",
                     Enabled = true,
                     Order = insertOrder
+                });
+            }
+
+            bool hasAmbient = config.Widgets.Exists(w => string.Equals(w.Id, "AmbientBar", StringComparison.OrdinalIgnoreCase));
+            if (!hasAmbient)
+            {
+                int maxOrder = 0;
+                foreach (var w in config.Widgets)
+                {
+                    if (w.Order >= maxOrder) maxOrder = w.Order + 1;
+                }
+                config.Widgets.Add(new WidgetConfigItem
+                {
+                    Id = "AmbientBar",
+                    Name = "Ambient Progress Bar (2px Focus)",
+                    Enabled = true,
+                    Order = maxOrder
                 });
             }
         }

@@ -108,7 +108,8 @@ namespace TouchBarSettings
             { "Widget_Clock", ("Часы (Время)", "Clock (Time)") },
             { "Widget_Battery", ("Уровень батареи", "Battery Status") },
             { "Widget_CpuTemp", ("Температура CPU", "CPU Temperature") },
-            { "Widget_Power", ("Кнопка питания / Меню", "Power Button / Menu") }
+            { "Widget_Power", ("Кнопка питания / Меню", "Power Button / Menu") },
+            { "Widget_AmbientBar", ("Полоса фокуса (2px внизу экрана)", "Ambient Progress Bar (2px Focus)") }
         };
 
         public static string Get(string key, string lang = "ru")

@@ -53,6 +53,10 @@ namespace DFRContentHost
                 {
                     double totalWidth = this.Bounds.Width > 0 ? this.Bounds.Width : Avalonia.DfrFrameBuffer.DfrDeviceConfig.LogicalWidth;
                     if (totalWidth <= 0) totalWidth = 1004.0;
+                    if (ViewModel.AmbientFocus != null)
+                    {
+                        ViewModel.AmbientFocus.TotalWidth = totalWidth;
+                    }
 
                     double escWidth = ViewModel.ShowVirtualEsc ? 64.0 : 0.0;
                     double rightWidth = (rightControls != null && rightControls.Bounds.Width > 0)
@@ -97,6 +101,14 @@ namespace DFRContentHost
             ViewModel?.NotifyUserActive();
             ViewModel?.Companion?.NotifyUserInteracting();
             ViewModel?.AgyTelemetry?.CycleDisplayMode();
+            Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
+        }
+
+        private void OnClockClicked(object sender, RoutedEventArgs e)
+        {
+            ViewModel?.NotifyUserActive();
+            ViewModel?.Companion?.NotifyUserInteracting();
+            ViewModel?.AmbientFocus?.HandleClockTap();
             Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
         }
 

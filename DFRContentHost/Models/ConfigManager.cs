@@ -127,6 +127,23 @@ namespace DFRContentHost.Models
                     Order = insertOrder
                 });
             }
+
+            bool hasAmbient = config.Widgets.Exists(w => string.Equals(w.Id, "AmbientBar", StringComparison.OrdinalIgnoreCase));
+            if (!hasAmbient)
+            {
+                int maxOrder = 0;
+                foreach (var w in config.Widgets)
+                {
+                    if (w.Order >= maxOrder) maxOrder = w.Order + 1;
+                }
+                config.Widgets.Add(new WidgetConfigItem
+                {
+                    Id = "AmbientBar",
+                    Name = "Ambient Progress Bar (2px Focus)",
+                    Enabled = true,
+                    Order = maxOrder
+                });
+            }
         }
 
         public void Save(AppConfig config)

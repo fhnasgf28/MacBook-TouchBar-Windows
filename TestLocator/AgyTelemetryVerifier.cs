@@ -43,7 +43,11 @@ namespace TestLocator
             passed++;
             Console.WriteLine("[PASS] 8. ParallelToolsSystemWakeupAndVisibilityGate");
 
-            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/8)");
+            TestAmbientProgressBarLifecycleAndClockTap();
+            passed++;
+            Console.WriteLine("[PASS] 9. AmbientProgressBarLifecycleAndClockTap");
+
+            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/9)");
             return 0;
         }
 
@@ -197,7 +201,7 @@ namespace TestLocator
         private static void TestWidgetMigrationAndI18n()
         {
             var hostDef = DFRContentHost.Models.AppConfig.CreateDefault();
-            AssertEqual(hostDef.Widgets.Count, 9, "host-default-widgets-count");
+            AssertEqual(hostDef.Widgets.Count, 10, "host-default-widgets-count");
             AssertEqual(hostDef.Widgets[4].Id, "AgyUsage", "host-default-agy-order");
 
             var legacyHost = new DFRContentHost.Models.AppConfig
@@ -215,18 +219,23 @@ namespace TestLocator
                 }
             };
             DFRContentHost.Models.ConfigManager.EnsureWidgetsList(legacyHost);
-            AssertEqual(legacyHost.Widgets.Count, 9, "migrated-host-widgets-count");
+            AssertEqual(legacyHost.Widgets.Count, 10, "migrated-host-widgets-count");
             var hostAgy = legacyHost.Widgets.Find(w => w.Id == "AgyUsage");
             if (hostAgy == null) throw new Exception("AgyUsage missing after host migration");
+            var hostAmbient = legacyHost.Widgets.Find(w => w.Id == "AmbientBar");
+            if (hostAmbient == null) throw new Exception("AmbientBar missing after host migration");
             AssertEqual(hostAgy.Enabled, true, "migrated-host-agy-enabled");
+            AssertEqual(hostAmbient.Enabled, true, "migrated-host-ambient-enabled");
             AssertEqual(hostAgy.Order, 4, "migrated-host-agy-order");
             AssertEqual(legacyHost.Widgets.Find(w => w.Id == "Clock").Order, 5, "migrated-host-clock-shifted");
 
             // Ensure user's disabled preference is preserved on subsequent loads
             hostAgy.Enabled = false;
+            hostAmbient.Enabled = false;
             DFRContentHost.Models.ConfigManager.EnsureWidgetsList(legacyHost);
-            AssertEqual(legacyHost.Widgets.Count, 9, "idempotent-host-widgets-count");
+            AssertEqual(legacyHost.Widgets.Count, 10, "idempotent-host-widgets-count");
             AssertEqual(legacyHost.Widgets.Find(w => w.Id == "AgyUsage").Enabled, false, "preserved-disabled-agy");
+            AssertEqual(legacyHost.Widgets.Find(w => w.Id == "AmbientBar").Enabled, false, "preserved-disabled-ambient");
 
             // TouchBarSettings migration & I18n
             var legacySettings = new TouchBarSettings.Models.AppConfig
@@ -332,6 +341,75 @@ namespace TestLocator
             {
                 try { Directory.Delete(tempRoot, true); } catch { }
             }
+        }
+
+        private static void TestAmbientProgressBarLifecycleAndClockTap()
+        {
+            DateTime fakeNow = new DateTime(2026, 11, 28, 3, 0, 0, DateTimeKind.Utc);
+            using var ambient = new DFRContentHost.ViewModels.AmbientProgressViewModel(
+                startTimers: false,
+                initialTotalWidth: 1000.0,
+                utcNowProvider: () => fakeNow);
+
+            // Default preset is "25m" (1500 seconds)
+            AssertEqual(ambient.CurrentPreset, "25m", "default-preset-25m");
+            AssertEqual(ambient.IsBarVisible, true, "bar-visible-initially");
+            AssertEqual(ambient.FillWidth, 0.0, "initial-fill-zero");
+            AssertEqual(ambient.HasClockOverride, false, "no-clock-override-initially");
+
+            // Advance 12.5 minutes (50% of 25m) -> FillWidth == 500.0
+            fakeNow = fakeNow.AddSeconds(750);
+            ambient.TickAt(fakeNow);
+            AssertEqual(Math.Round(ambient.FillWidth, 1), 500.0, "halfway-fill-width");
+            AssertEqual(ambient.ColorStage, 0, "green-stage-at-50pct");
+
+            // Advance to 20 minutes (80% of 25m) -> Blue stage (1)
+            fakeNow = fakeNow.AddSeconds(450);
+            ambient.TickAt(fakeNow);
+            AssertEqual(ambient.ColorStage, 1, "blue-stage-at-80pct");
+            AssertEqual(Math.Round(ambient.FillWidth, 1), 800.0, "80pct-fill-width");
+
+            // 1st Clock Tap: Peek remaining minutes WITHOUT resetting progress!
+            ambient.HandleClockTap();
+            AssertEqual(ambient.HasClockOverride, true, "peek-active-after-1st-tap");
+            AssertEqual(ambient.ClockOverrideText, "25m \u00B7 -5m", "peek-shows-5m-remaining");
+            AssertEqual(Math.Round(ambient.FillWidth, 1), 800.0, "1st-tap-does-not-reset-fill");
+
+            // 2nd Clock Tap while peeking (< 3s): Cycles preset 25m -> 60m and resets cycle!
+            ambient.HandleClockTap();
+            AssertEqual(ambient.CurrentPreset, "60m", "2nd-tap-cycles-to-60m");
+            AssertEqual(ambient.ClockOverrideText, "60m Focus", "2nd-tap-banner-60m");
+            AssertEqual(ambient.FillWidth, 0.0, "cycle-preset-resets-fill");
+
+            // 3rd Clock Tap while banner still active: Cycles 60m -> Off!
+            ambient.HandleClockTap();
+            AssertEqual(ambient.CurrentPreset, "Off", "3rd-tap-cycles-to-off");
+            AssertEqual(ambient.IsBarVisible, false, "bar-hidden-when-off");
+            AssertEqual(ambient.ClockOverrideText, "Focus Off", "3rd-tap-banner-off");
+
+            // 4th Clock Tap while banner active: Cycles Off -> 25m!
+            ambient.HandleClockTap();
+            AssertEqual(ambient.CurrentPreset, "25m", "4th-tap-cycles-back-to-25m");
+            AssertEqual(ambient.IsBarVisible, true, "bar-visible-back-on-25m");
+
+            // Expire peek banner after 3.5s -> Clock returns to normal HH:mm
+            fakeNow = fakeNow.AddSeconds(4);
+            ambient.TickAt(fakeNow);
+            AssertEqual(ambient.HasClockOverride, false, "peek-expired-after-3s");
+
+            // Advance full 25m (1500s total from cycle start) -> enters 8s "Rehat" break state at 100%!
+            fakeNow = fakeNow.AddSeconds(1496);
+            ambient.TickAt(fakeNow);
+            AssertEqual(ambient.IsBreakGlowActive, true, "break-glow-at-100pct");
+            AssertEqual(ambient.ClockOverrideText, "Rehat", "break-shows-rehat-on-clock");
+            AssertEqual(Math.Round(ambient.FillWidth, 1), 1000.0, "break-full-width");
+
+            // Advance past 8s break -> auto-resets into fresh 25m cycle!
+            fakeNow = fakeNow.AddSeconds(9);
+            ambient.TickAt(fakeNow);
+            AssertEqual(ambient.IsBreakGlowActive, false, "break-ended-auto-reset");
+            AssertEqual(ambient.HasClockOverride, false, "clock-back-to-normal-after-break");
+            AssertEqual(ambient.FillWidth < 20.0, true, "new-cycle-started-near-zero");
         }
     }
 }

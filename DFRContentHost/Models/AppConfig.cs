@@ -58,6 +58,7 @@ namespace DFRContentHost.Models
         // 3. Widgets & Overlays
         public List<WidgetConfigItem> Widgets { get; set; } = new List<WidgetConfigItem>();
         public string CpuTempSource { get; set; } = "Auto"; // "Auto", "WMFOnly", "Disabled"
+        public string AmbientBarPreset { get; set; } = "25m"; // "25m", "60m", "Off"
 
         public bool OverlayTouchIdPrompt { get; set; } = true;
         public bool OverlayUacDialogs { get; set; } = true;
@@ -76,7 +77,8 @@ namespace DFRContentHost.Models
                 new WidgetConfigItem { Id = "Clock", Name = "Часы (Время)", Enabled = true, Order = 5 },
                 new WidgetConfigItem { Id = "Battery", Name = "Уровень батареи", Enabled = true, Order = 6 },
                 new WidgetConfigItem { Id = "CpuTemp", Name = "Температура CPU", Enabled = true, Order = 7 },
-                new WidgetConfigItem { Id = "Power", Name = "Кнопка питания / Меню", Enabled = true, Order = 8 }
+                new WidgetConfigItem { Id = "Power", Name = "Кнопка питания / Меню", Enabled = true, Order = 8 },
+                new WidgetConfigItem { Id = "AmbientBar", Name = "Ambient Progress Bar (2px Focus)", Enabled = true, Order = 9 }
             };
             return config;
         }
