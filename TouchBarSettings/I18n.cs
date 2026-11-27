@@ -104,6 +104,7 @@ namespace TouchBarSettings
             { "Widget_Dock", ("Панель задач (macOS Dock)", "Taskbar (macOS Dock)") },
             { "Widget_Brightness", ("Слайдер яркости", "Brightness Slider") },
             { "Widget_Volume", ("Слайдер громкости", "Volume Slider") },
+            { "Widget_AgyUsage", ("AGY Live Usage (Модель и токены)", "AGY Live Usage (Model & Tokens)") },
             { "Widget_Clock", ("Часы (Время)", "Clock (Time)") },
             { "Widget_Battery", ("Уровень батареи", "Battery Status") },
             { "Widget_CpuTemp", ("Температура CPU", "CPU Temperature") },

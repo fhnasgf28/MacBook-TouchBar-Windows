@@ -31,7 +31,11 @@ namespace TestLocator
             passed++;
             Console.WriteLine("[PASS] 5. TailBootstrapLargeTranscript");
 
-            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/5)");
+            TestWidgetMigrationAndI18n();
+            passed++;
+            Console.WriteLine("[PASS] 6. WidgetMigrationAndI18n");
+
+            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/6)");
             return 0;
         }
 
@@ -180,6 +184,55 @@ namespace TestLocator
             {
                 try { Directory.Delete(tempRoot, true); } catch { }
             }
+        }
+
+        private static void TestWidgetMigrationAndI18n()
+        {
+            var hostDef = DFRContentHost.Models.AppConfig.CreateDefault();
+            AssertEqual(hostDef.Widgets.Count, 9, "host-default-widgets-count");
+            AssertEqual(hostDef.Widgets[4].Id, "AgyUsage", "host-default-agy-order");
+
+            var legacyHost = new DFRContentHost.Models.AppConfig
+            {
+                Widgets = new System.Collections.Generic.List<DFRContentHost.Models.WidgetConfigItem>
+                {
+                    new DFRContentHost.Models.WidgetConfigItem { Id = "Media", Enabled = true, Order = 0 },
+                    new DFRContentHost.Models.WidgetConfigItem { Id = "Dock", Enabled = true, Order = 1 },
+                    new DFRContentHost.Models.WidgetConfigItem { Id = "Brightness", Enabled = true, Order = 2 },
+                    new DFRContentHost.Models.WidgetConfigItem { Id = "Volume", Enabled = true, Order = 3 },
+                    new DFRContentHost.Models.WidgetConfigItem { Id = "Clock", Enabled = true, Order = 4 },
+                    new DFRContentHost.Models.WidgetConfigItem { Id = "Battery", Enabled = true, Order = 5 },
+                    new DFRContentHost.Models.WidgetConfigItem { Id = "CpuTemp", Enabled = true, Order = 6 },
+                    new DFRContentHost.Models.WidgetConfigItem { Id = "Power", Enabled = true, Order = 7 }
+                }
+            };
+            DFRContentHost.Models.ConfigManager.EnsureWidgetsList(legacyHost);
+            AssertEqual(legacyHost.Widgets.Count, 9, "migrated-host-widgets-count");
+            var hostAgy = legacyHost.Widgets.Find(w => w.Id == "AgyUsage");
+            if (hostAgy == null) throw new Exception("AgyUsage missing after host migration");
+            AssertEqual(hostAgy.Enabled, true, "migrated-host-agy-enabled");
+            AssertEqual(hostAgy.Order, 4, "migrated-host-agy-order");
+            AssertEqual(legacyHost.Widgets.Find(w => w.Id == "Clock").Order, 5, "migrated-host-clock-shifted");
+
+            // Ensure user's disabled preference is preserved on subsequent loads
+            hostAgy.Enabled = false;
+            DFRContentHost.Models.ConfigManager.EnsureWidgetsList(legacyHost);
+            AssertEqual(legacyHost.Widgets.Count, 9, "idempotent-host-widgets-count");
+            AssertEqual(legacyHost.Widgets.Find(w => w.Id == "AgyUsage").Enabled, false, "preserved-disabled-agy");
+
+            // TouchBarSettings migration & I18n
+            var legacySettings = new TouchBarSettings.Models.AppConfig
+            {
+                Widgets = new System.Collections.Generic.List<TouchBarSettings.Models.WidgetConfigItem>
+                {
+                    new TouchBarSettings.Models.WidgetConfigItem { Id = "Media", Enabled = true, Order = 0 },
+                    new TouchBarSettings.Models.WidgetConfigItem { Id = "Clock", Enabled = true, Order = 1 }
+                }
+            };
+            TouchBarSettings.Models.ConfigRepository.EnsureWidgetsList(legacySettings);
+            var settingsAgy = legacySettings.Widgets.Find(w => w.Id == "AgyUsage");
+            if (settingsAgy == null) throw new Exception("AgyUsage missing after TouchBarSettings migration");
+            AssertEqual(TouchBarSettings.I18n.GetWidgetName("AgyUsage", "en"), "AGY Live Usage (Model & Tokens)", "i18n-en-widget-name");
         }
     }
 }

@@ -72,10 +72,11 @@ namespace DFRContentHost.Models
                 new WidgetConfigItem { Id = "Dock", Name = "Панель задач (macOS Dock)", Enabled = true, Order = 1 },
                 new WidgetConfigItem { Id = "Brightness", Name = "Слайдер яркости", Enabled = true, Order = 2 },
                 new WidgetConfigItem { Id = "Volume", Name = "Слайдер громкости", Enabled = true, Order = 3 },
-                new WidgetConfigItem { Id = "Clock", Name = "Часы (Время)", Enabled = true, Order = 4 },
-                new WidgetConfigItem { Id = "Battery", Name = "Уровень батареи", Enabled = true, Order = 5 },
-                new WidgetConfigItem { Id = "CpuTemp", Name = "Температура CPU", Enabled = true, Order = 6 },
-                new WidgetConfigItem { Id = "Power", Name = "Кнопка питания / Меню", Enabled = true, Order = 7 }
+                new WidgetConfigItem { Id = "AgyUsage", Name = "AGY Live Usage (Model & Tokens)", Enabled = true, Order = 4 },
+                new WidgetConfigItem { Id = "Clock", Name = "Часы (Время)", Enabled = true, Order = 5 },
+                new WidgetConfigItem { Id = "Battery", Name = "Уровень батареи", Enabled = true, Order = 6 },
+                new WidgetConfigItem { Id = "CpuTemp", Name = "Температура CPU", Enabled = true, Order = 7 },
+                new WidgetConfigItem { Id = "Power", Name = "Кнопка питания / Меню", Enabled = true, Order = 8 }
             };
             return config;
         }

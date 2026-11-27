@@ -96,11 +96,36 @@ namespace DFRContentHost.Models
             Save(Current);
         }
 
-        private static void EnsureWidgetsList(AppConfig config)
+        public static void EnsureWidgetsList(AppConfig config)
         {
+            if (config == null) return;
             if (config.Widgets == null || config.Widgets.Count == 0)
             {
                 config.Widgets = AppConfig.CreateDefault().Widgets;
+                return;
+            }
+
+            bool hasAgy = config.Widgets.Exists(w => string.Equals(w.Id, "AgyUsage", StringComparison.OrdinalIgnoreCase));
+            if (!hasAgy)
+            {
+                var clockItem = config.Widgets.Find(w => string.Equals(w.Id, "Clock", StringComparison.OrdinalIgnoreCase));
+                int insertOrder = clockItem != null ? clockItem.Order : 4;
+                foreach (var w in config.Widgets)
+                {
+                    if (w.Order >= insertOrder)
+                    {
+                        w.Order++;
+                    }
+                }
+
+                int insertIdx = Math.Max(0, Math.Min(insertOrder, config.Widgets.Count));
+                config.Widgets.Insert(insertIdx, new WidgetConfigItem
+                {
+                    Id = "AgyUsage",
+                    Name = "AGY Live Usage (Model & Tokens)",
+                    Enabled = true,
+                    Order = insertOrder
+                });
             }
         }
 

@@ -71,10 +71,11 @@ namespace TouchBarSettings.Models
                 new WidgetConfigItem { Id = "Dock", Name = "Панель задач (macOS Dock)", Enabled = true, Order = 1 },
                 new WidgetConfigItem { Id = "Brightness", Name = "Слайдер яркости", Enabled = true, Order = 2 },
                 new WidgetConfigItem { Id = "Volume", Name = "Слайдер громкости", Enabled = true, Order = 3 },
-                new WidgetConfigItem { Id = "Clock", Name = "Часы (Время)", Enabled = true, Order = 4 },
-                new WidgetConfigItem { Id = "Battery", Name = "Уровень батареи", Enabled = true, Order = 5 },
-                new WidgetConfigItem { Id = "CpuTemp", Name = "Температура CPU", Enabled = true, Order = 6 },
-                new WidgetConfigItem { Id = "Power", Name = "Кнопка питания / Меню", Enabled = true, Order = 7 }
+                new WidgetConfigItem { Id = "AgyUsage", Name = "AGY Live Usage (Model & Tokens)", Enabled = true, Order = 4 },
+                new WidgetConfigItem { Id = "Clock", Name = "Часы (Время)", Enabled = true, Order = 5 },
+                new WidgetConfigItem { Id = "Battery", Name = "Уровень батареи", Enabled = true, Order = 6 },
+                new WidgetConfigItem { Id = "CpuTemp", Name = "Температура CPU", Enabled = true, Order = 7 },
+                new WidgetConfigItem { Id = "Power", Name = "Кнопка питания / Меню", Enabled = true, Order = 8 }
             };
             return config;
         }
@@ -140,10 +141,7 @@ namespace TouchBarSettings.Models
                     var loaded = JsonSerializer.Deserialize<AppConfig>(json, opts);
                     if (loaded != null)
                     {
-                        if (loaded.Widgets == null || loaded.Widgets.Count == 0)
-                        {
-                            loaded.Widgets = AppConfig.CreateDefault().Widgets;
-                        }
+                        EnsureWidgetsList(loaded);
                         return loaded;
                     }
                 }
@@ -153,6 +151,39 @@ namespace TouchBarSettings.Models
             var def = AppConfig.CreateDefault();
             Save(def);
             return def;
+        }
+
+        public static void EnsureWidgetsList(AppConfig config)
+        {
+            if (config == null) return;
+            if (config.Widgets == null || config.Widgets.Count == 0)
+            {
+                config.Widgets = AppConfig.CreateDefault().Widgets;
+                return;
+            }
+
+            bool hasAgy = config.Widgets.Exists(w => string.Equals(w.Id, "AgyUsage", StringComparison.OrdinalIgnoreCase));
+            if (!hasAgy)
+            {
+                var clockItem = config.Widgets.Find(w => string.Equals(w.Id, "Clock", StringComparison.OrdinalIgnoreCase));
+                int insertOrder = clockItem != null ? clockItem.Order : 4;
+                foreach (var w in config.Widgets)
+                {
+                    if (w.Order >= insertOrder)
+                    {
+                        w.Order++;
+                    }
+                }
+
+                int insertIdx = Math.Max(0, Math.Min(insertOrder, config.Widgets.Count));
+                config.Widgets.Insert(insertIdx, new WidgetConfigItem
+                {
+                    Id = "AgyUsage",
+                    Name = "AGY Live Usage (Model & Tokens)",
+                    Enabled = true,
+                    Order = insertOrder
+                });
+            }
         }
 
         public static void Save(AppConfig config)
