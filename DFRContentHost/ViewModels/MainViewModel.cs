@@ -1,4 +1,4 @@
-﻿using Avalonia.Controls;
+using Avalonia.Controls;
 using Avalonia.DfrFrameBuffer;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -38,6 +38,7 @@ namespace DFRContentHost.ViewModels
                 this.RaisePropertyChanged(nameof(IsAnySliderActive));
                 this.RaisePropertyChanged(nameof(IsTelemetryVisible));
                 this.RaisePropertyChanged(nameof(ShowAgyUsageWidget));
+                AgyTelemetry?.SetVisibilityState(IsAgyUsageWidgetEnabled, ShowAgyUsageWidget);
             }
         }
 
@@ -511,6 +512,7 @@ namespace DFRContentHost.ViewModels
             {
                 this.RaiseAndSetIfChanged(ref _isAgyUsageWidgetEnabled, value);
                 this.RaisePropertyChanged(nameof(ShowAgyUsageWidget));
+                AgyTelemetry?.SetVisibilityState(_isAgyUsageWidgetEnabled, ShowAgyUsageWidget);
             }
         }
         public bool ShowAgyUsageWidget => ComputeShowAgyUsage(IsAgyUsageWidgetEnabled, _expandedSliderWidth);
@@ -665,6 +667,7 @@ namespace DFRContentHost.ViewModels
                 }
             }
 
+            AgyTelemetry?.SetVisibilityState(IsAgyUsageWidgetEnabled, ShowAgyUsageWidget);
             try { BridgeFrameBufferPlatform.TopLevel?.Invalidate(default); } catch { }
         }
 

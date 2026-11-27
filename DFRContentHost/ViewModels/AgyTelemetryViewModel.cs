@@ -21,7 +21,12 @@ namespace DFRContentHost.ViewModels
         private DispatcherTimer _pulseTimer;
         private DateTime _pulseStartUtc = DateTime.UtcNow;
         private bool _isPolling = false;
+        private bool _isEnabled = true;
+        private bool _isVisibleOnBar = true;
         private bool _disposed = false;
+
+        public bool IsPollingEnabled => _isEnabled;
+        public bool IsVisibleOnBar => _isEnabled && _isVisibleOnBar;
 
         private AgyTelemetrySnapshot _snapshot = AgyTelemetrySnapshot.Empty;
         private int _displayMode = 0; // 0 = Compact, 1 = Breakdown, 2 = SessionStats
@@ -86,7 +91,7 @@ namespace DFRContentHost.ViewModels
 
         private async Task PollAsync()
         {
-            if (_isPolling || _disposed) return;
+            if (_isPolling || _disposed || !_isEnabled || DfrDisplayPipeline.IsScreenSleeping) return;
             _isPolling = true;
             try
             {
@@ -130,11 +135,39 @@ namespace DFRContentHost.ViewModels
             if (changed)
             {
                 RefreshFormattedTexts();
-                if (_timersEnabled && !DfrDisplayPipeline.IsScreenSleeping)
+                if (_timersEnabled && IsVisibleOnBar && !DfrDisplayPipeline.IsScreenSleeping)
                 {
                     try { BridgeFrameBufferPlatform.TopLevel?.Invalidate(default); } catch { }
                 }
             }
+        }
+
+        public void SetVisibilityState(bool enabled, bool visible)
+        {
+            bool wasEnabled = _isEnabled;
+            _isEnabled = enabled;
+            _isVisibleOnBar = enabled && visible;
+
+            if (_timersEnabled && !_disposed)
+            {
+                if (!_isEnabled)
+                {
+                    _pollTimer?.Stop();
+                }
+                else
+                {
+                    if (_pollTimer != null && !_pollTimer.IsEnabled)
+                    {
+                        _pollTimer.Start();
+                    }
+                    if (!wasEnabled)
+                    {
+                        _ = PollAsync();
+                    }
+                }
+            }
+
+            UpdatePulseAnimationState(_snapshot.State);
         }
 
         public void CycleDisplayMode()
@@ -191,6 +224,7 @@ namespace DFRContentHost.ViewModels
         private void UpdatePulseAnimationState(AgyAgentState state)
         {
             bool shouldPulse = _timersEnabled &&
+                               IsVisibleOnBar &&
                                (state == AgyAgentState.Thinking || state == AgyAgentState.RunningTool);
 
             if (!shouldPulse)

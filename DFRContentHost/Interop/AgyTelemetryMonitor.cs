@@ -21,6 +21,7 @@ namespace DFRContentHost.Interop
         private long _lastOffset = 0;
 
         private AgyAgentState _rawState = AgyAgentState.Standby;
+        private int _pendingToolCalls = 0;
         private string _rawModel = string.Empty;
         private string _shortModel = "AGY";
         private long _inputTokens = 0;
@@ -148,6 +149,7 @@ namespace DFRContentHost.Interop
             _activeTranscriptPath = newPath;
             _lastOffset = 0;
             _rawState = AgyAgentState.Standby;
+            _pendingToolCalls = 0;
             _rawModel = string.Empty;
             _shortModel = "AGY";
             _inputTokens = 0;
@@ -278,8 +280,10 @@ namespace DFRContentHost.Interop
                     ? statusEl.GetString()
                     : string.Empty;
 
-                if (string.Equals(type, "USER_INPUT", StringComparison.Ordinal))
+                if (string.Equals(type, "USER_INPUT", StringComparison.Ordinal) ||
+                    string.Equals(type, "SYSTEM_MESSAGE", StringComparison.Ordinal))
                 {
+                    _pendingToolCalls = 0;
                     _rawState = AgyAgentState.Thinking;
                     return;
                 }
@@ -308,29 +312,44 @@ namespace DFRContentHost.Interop
                         _sessionOutputTokens += outTok;
                     }
 
-                    bool hasToolCalls = root.TryGetProperty("tool_calls", out JsonElement toolsEl) &&
-                                        toolsEl.ValueKind == JsonValueKind.Array &&
-                                        toolsEl.GetArrayLength() > 0;
+                    int toolCount = (root.TryGetProperty("tool_calls", out JsonElement toolsEl) &&
+                                     toolsEl.ValueKind == JsonValueKind.Array)
+                        ? toolsEl.GetArrayLength()
+                        : 0;
 
-                    if (hasToolCalls)
+                    if (toolCount > 0)
                     {
+                        _pendingToolCalls = toolCount;
                         _rawState = AgyAgentState.RunningTool;
-                    }
-                    else if (!string.Equals(status, "DONE", StringComparison.OrdinalIgnoreCase))
-                    {
-                        _rawState = AgyAgentState.Thinking;
                     }
                     else
                     {
-                        _rawState = AgyAgentState.Idle;
+                        _pendingToolCalls = 0;
+                        _rawState = !string.Equals(status, "DONE", StringComparison.OrdinalIgnoreCase)
+                            ? AgyAgentState.Thinking
+                            : AgyAgentState.Idle;
                     }
                     return;
                 }
 
-                if (string.Equals(type, "GENERIC", StringComparison.Ordinal) ||
-                    string.Equals(type, "SYSTEM_MESSAGE", StringComparison.Ordinal))
+                if (string.Equals(type, "GENERIC", StringComparison.Ordinal))
                 {
-                    if (_rawState == AgyAgentState.RunningTool)
+                    if (string.Equals(status, "RUNNING", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _rawState = AgyAgentState.RunningTool;
+                        return;
+                    }
+
+                    if (_pendingToolCalls > 0)
+                    {
+                        _pendingToolCalls--;
+                    }
+
+                    if (_pendingToolCalls > 0)
+                    {
+                        _rawState = AgyAgentState.RunningTool;
+                    }
+                    else if (_rawState == AgyAgentState.RunningTool)
                     {
                         _rawState = AgyAgentState.Thinking;
                     }

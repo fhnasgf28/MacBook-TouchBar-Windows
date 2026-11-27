@@ -39,7 +39,11 @@ namespace TestLocator
             passed++;
             Console.WriteLine("[PASS] 7. ViewModelModesAndSliderHide");
 
-            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/7)");
+            TestParallelToolsSystemWakeupAndVisibilityGate();
+            passed++;
+            Console.WriteLine("[PASS] 8. ParallelToolsSystemWakeupAndVisibilityGate");
+
+            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/8)");
             return 0;
         }
 
@@ -277,6 +281,57 @@ namespace TestLocator
             AssertEqual(DFRContentHost.ViewModels.MainViewModel.ComputeShowAgyUsage(true, 0.0), true, "visible-when-slider-closed");
             AssertEqual(DFRContentHost.ViewModels.MainViewModel.ComputeShowAgyUsage(true, 120.0), false, "hidden-when-slider-open");
             AssertEqual(DFRContentHost.ViewModels.MainViewModel.ComputeShowAgyUsage(false, 0.0), false, "hidden-when-widget-disabled");
+        }
+
+        private static void TestParallelToolsSystemWakeupAndVisibilityGate()
+        {
+            string tempRoot = Path.Combine(Path.GetTempPath(), "agy_test_" + Guid.NewGuid().ToString("N"));
+            string logDir = Path.Combine(tempRoot, "conv-par", ".system_generated", "logs");
+            Directory.CreateDirectory(logDir);
+            string logPath = Path.Combine(logDir, "transcript.jsonl");
+
+            try
+            {
+                string nowIso = DateTime.UtcNow.ToString("o");
+                using var fs = new FileStream(logPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+                using var writer = new StreamWriter(fs, new UTF8Encoding(false)) { AutoFlush = true };
+                using var monitor = new AgyTelemetryMonitor(tempRoot);
+
+                // 1. Dispatch 2 parallel tool calls
+                writer.Write("{\"step_index\":1,\"source\":\"MODEL\",\"type\":\"PLANNER_RESPONSE\",\"status\":\"DONE\",\"created_at\":\"" + nowIso + "\",\"model\":\"gemini-4-carbon-high\",\"input_tokens\":1000,\"cache_read_tokens\":2000,\"output_tokens\":100,\"tool_calls\":[{\"name\":\"read_file\"},{\"name\":\"run_command\"}]}\n");
+                AssertEqual(monitor.PollOnce().State, AgyAgentState.RunningTool, "2-tools-dispatched");
+
+                // 2. First tool finishes, second tool still running -> must stay RunningTool!
+                writer.Write("{\"step_index\":2,\"source\":\"MODEL\",\"type\":\"GENERIC\",\"status\":\"DONE\",\"created_at\":\"" + nowIso + "\"}\n");
+                AssertEqual(monitor.PollOnce().State, AgyAgentState.RunningTool, "1-of-2-tools-still-running");
+
+                // 3. Second tool finishes -> transitions to Thinking!
+                writer.Write("{\"step_index\":3,\"source\":\"MODEL\",\"type\":\"GENERIC\",\"status\":\"DONE\",\"created_at\":\"" + nowIso + "\"}\n");
+                AssertEqual(monitor.PollOnce().State, AgyAgentState.Thinking, "all-tools-done-now-thinking");
+
+                // 4. Final response finishes -> Idle
+                writer.Write("{\"step_index\":4,\"source\":\"MODEL\",\"type\":\"PLANNER_RESPONSE\",\"status\":\"DONE\",\"created_at\":\"" + nowIso + "\",\"model\":\"gemini-4-carbon-high\",\"input_tokens\":1200,\"cache_read_tokens\":2000,\"output_tokens\":90}\n");
+                AssertEqual(monitor.PollOnce().State, AgyAgentState.Idle, "final-response-idle");
+
+                // 5. Background task / subagent wakeup via SYSTEM_MESSAGE while Idle -> Thinking!
+                writer.Write("{\"step_index\":5,\"source\":\"SYSTEM\",\"type\":\"SYSTEM_MESSAGE\",\"status\":\"DONE\",\"created_at\":\"" + nowIso + "\"}\n");
+                AssertEqual(monitor.PollOnce().State, AgyAgentState.Thinking, "system-message-wakeup-thinking");
+
+                // 6. Visibility / enabled gate on AgyTelemetryViewModel
+                using var vm = new DFRContentHost.ViewModels.AgyTelemetryViewModel(startTimers: false);
+                vm.ApplySnapshot(new AgyTelemetrySnapshot(AgyAgentState.Thinking, "gemini-4-carbon-high", "G4-Carbon", 100, 200, 30, 30, 5, DateTime.UtcNow));
+                vm.SetVisibilityState(enabled: false, visible: false);
+                AssertEqual(vm.IsPollingEnabled, false, "polling-disabled-when-widget-off");
+                AssertEqual(vm.IsVisibleOnBar, false, "invisible-when-widget-off");
+
+                vm.SetVisibilityState(enabled: true, visible: false);
+                AssertEqual(vm.IsPollingEnabled, true, "polling-enabled-when-slider-temporarily-open");
+                AssertEqual(vm.IsVisibleOnBar, false, "pulse-gated-when-slider-open");
+            }
+            finally
+            {
+                try { Directory.Delete(tempRoot, true); } catch { }
+            }
         }
     }
 }
