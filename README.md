@@ -16,6 +16,21 @@ Supports all Touch Bar MacBook Pro models (13", 15", 16" from 2016 through 2020 
 
 ---
 
+## Custom Fork Additions (`fhnasgf28` Edition)
+
+1. **AGY Live Usage HUD (`AgyUsage`):**
+   * Real-time Antigravity agent status dot (`#0A84FF` Thinking, `#BF5AF2` Running Tool, `#30D158` Idle, `#8E8E93` Standby), active model short badge (e.g. `G4-Carbon`, `G2.5-Pro`, `Sonnet-4.5`), and live token telemetry read incrementally from local `transcript.jsonl` (`0` network calls).
+   * Tap the capsule on Touch Bar to cycle between **Compact** (`G4-Carbon · 80.8k`), **Token Breakdown** (`In · Cache · Out`), and **Session Stats** (`Sesi out · #Step`).
+   * Design & plan: `docs/2026-11-28-agy-touchbar-hud-plan.md`.
+2. **Calm 2-Pixel OLED Ambient Focus Bar (`AmbientBar`):**
+   * Ultra-thin `2 px` physical OLED progress line along the bottom lip (`0` button space used), shifting calmly from Green (`0%..65%`) -> Blue (`65%..90%`) -> Amber (`90%..99%`), plus a soft 8-second `Rehat` eye-rest glow at `100%`.
+   * Tap the **Clock** once to peek remaining focus minutes (`25m · -18m`), and tap again within 3 seconds to cycle **`25m Focus` -> `60m Focus` -> `Focus Off`**.
+   * Spec & plan: `docs/2026-11-28-ambient-progress-bar-plan.md`.
+3. **One-Command Hot-Swap (`Deploy-CustomTouchBar.ps1`):**
+   * Compiles `Release` DLLs, backs up stock `.orig` binaries, hot-swaps `DFRContentHost.dll` & `TouchBarSettings.dll`, and restarts the detached Touch Bar host in ~5 seconds.
+
+---
+
 ## Screenshots
 
 ### 1. Overall Touch Bar View
