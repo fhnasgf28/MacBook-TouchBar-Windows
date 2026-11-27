@@ -35,7 +35,11 @@ namespace TestLocator
             passed++;
             Console.WriteLine("[PASS] 6. WidgetMigrationAndI18n");
 
-            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/6)");
+            TestViewModelModesAndSliderHide();
+            passed++;
+            Console.WriteLine("[PASS] 7. ViewModelModesAndSliderHide");
+
+            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/7)");
             return 0;
         }
 
@@ -233,6 +237,46 @@ namespace TestLocator
             var settingsAgy = legacySettings.Widgets.Find(w => w.Id == "AgyUsage");
             if (settingsAgy == null) throw new Exception("AgyUsage missing after TouchBarSettings migration");
             AssertEqual(TouchBarSettings.I18n.GetWidgetName("AgyUsage", "en"), "AGY Live Usage (Model & Tokens)", "i18n-en-widget-name");
+        }
+
+        private static void TestViewModelModesAndSliderHide()
+        {
+            using var vm = new DFRContentHost.ViewModels.AgyTelemetryViewModel(startTimers: false);
+            AssertEqual(vm.PrimaryText, "AGY", "initial-standby-primary");
+            AssertEqual(vm.SecondaryText, "Standby", "initial-standby-secondary");
+            AssertEqual(vm.HasSecondaryText, true, "initial-has-secondary");
+
+            var snap = new AgyTelemetrySnapshot(
+                AgyAgentState.Thinking,
+                "gemini-4-carbon-high",
+                "G4-Carbon",
+                3000,
+                77400,
+                374,
+                142500,
+                4240,
+                DateTime.UtcNow);
+
+            vm.ApplySnapshot(snap);
+            AssertEqual(vm.PrimaryText, "G4-Carbon", "compact-primary");
+            AssertEqual(vm.SecondaryText, "80.8k", "compact-secondary");
+
+            vm.CycleDisplayMode();
+            AssertEqual(vm.PrimaryText, "G4-Carbon", "breakdown-primary");
+            AssertEqual(vm.SecondaryText, "In 3.0k \u00B7 C 77.4k \u00B7 Out 374", "breakdown-secondary");
+
+            vm.CycleDisplayMode();
+            AssertEqual(vm.PrimaryText, "Sesi", "session-primary");
+            AssertEqual(vm.SecondaryText, "142.5k out \u00B7 #4240", "session-secondary");
+
+            vm.CycleDisplayMode();
+            AssertEqual(vm.PrimaryText, "G4-Carbon", "cycled-back-compact-primary");
+            AssertEqual(vm.SecondaryText, "80.8k", "cycled-back-compact-secondary");
+
+            // Review Focus #5: auto-hide when slider drawer expands
+            AssertEqual(DFRContentHost.ViewModels.MainViewModel.ComputeShowAgyUsage(true, 0.0), true, "visible-when-slider-closed");
+            AssertEqual(DFRContentHost.ViewModels.MainViewModel.ComputeShowAgyUsage(true, 120.0), false, "hidden-when-slider-open");
+            AssertEqual(DFRContentHost.ViewModels.MainViewModel.ComputeShowAgyUsage(false, 0.0), false, "hidden-when-widget-disabled");
         }
     }
 }

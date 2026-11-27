@@ -521,6 +521,32 @@
             </Grid>
           </Border>
 
+          <!-- AGY Live Usage Interactive Capsule (Tap to cycle Compact -> Breakdown -> Session) -->
+          <Border Margin="3,0" Height="26" Background="#262629" CornerRadius="8"
+                  BorderBrush="#343438" BorderThickness="1" VerticalAlignment="Center"
+                  IsVisible="{Binding ShowAgyUsageWidget}">
+            <Button Height="26" Click="OnAgyUsageClicked"
+                    BorderThickness="0" Background="Transparent" Padding="8,0"
+                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">
+                <Border Width="7" Height="7" CornerRadius="3.5"
+                        Background="{Binding AgyTelemetry.StatusDotBrush}"
+                        Opacity="{Binding AgyTelemetry.StatusDotOpacity}"
+                        VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBlock Text="{Binding AgyTelemetry.PrimaryText}" Foreground="#F2F2F7"
+                           FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
+                           FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                            IsVisible="{Binding AgyTelemetry.HasSecondaryText}">
+                  <Border Width="1" Height="10" Background="#3A3A3E" Margin="6,0" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding AgyTelemetry.SecondaryText}" Foreground="#AEAEB2"
+                             FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
+                             FontSize="10" FontWeight="Medium" VerticalAlignment="Center" />
+                </StackPanel>
+              </StackPanel>
+            </Button>
+          </Border>
+
           <!-- ALWAYS-VISIBLE CONTROL STRIP BUTTONS (Group: Sliders) -->
           <!-- Brightness Button -->
           <Border Margin="3,0" Width="36" Height="26" Background="{Binding BrightnessButtonBackground}" CornerRadius="8"

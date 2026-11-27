@@ -37,7 +37,13 @@ namespace DFRContentHost.ViewModels
                 this.RaiseAndSetIfChanged(ref _expandedSliderWidth, value);
                 this.RaisePropertyChanged(nameof(IsAnySliderActive));
                 this.RaisePropertyChanged(nameof(IsTelemetryVisible));
+                this.RaisePropertyChanged(nameof(ShowAgyUsageWidget));
             }
+        }
+
+        public static bool ComputeShowAgyUsage(bool isWidgetEnabled, double expandedSliderWidth)
+        {
+            return isWidgetEnabled && expandedSliderWidth < 30.0;
         }
 
         public bool IsTelemetryVisible => _expandedSliderWidth < 30.0;
@@ -395,6 +401,7 @@ namespace DFRContentHost.ViewModels
 
         public ObservableCollection<AppWindowInfo> RunningApps { get; }
         public TelemetryViewModel Telemetry { get; }
+        public AgyTelemetryViewModel AgyTelemetry { get; }
 
         // Adaptive Dock Tabs & Horizontal Touch Scrolling
         private double _availableDockWidth = 500.0;
@@ -495,6 +502,18 @@ namespace DFRContentHost.ViewModels
             get => _isVolumeWidgetEnabled;
             set => this.RaiseAndSetIfChanged(ref _isVolumeWidgetEnabled, value);
         }
+
+        private bool _isAgyUsageWidgetEnabled = true;
+        public bool IsAgyUsageWidgetEnabled
+        {
+            get => _isAgyUsageWidgetEnabled;
+            set
+            {
+                this.RaiseAndSetIfChanged(ref _isAgyUsageWidgetEnabled, value);
+                this.RaisePropertyChanged(nameof(ShowAgyUsageWidget));
+            }
+        }
+        public bool ShowAgyUsageWidget => ComputeShowAgyUsage(IsAgyUsageWidgetEnabled, _expandedSliderWidth);
 
         private bool _isClockWidgetEnabled = true;
         public bool IsClockWidgetEnabled
@@ -637,6 +656,7 @@ namespace DFRContentHost.ViewModels
                         case "Dock": IsDockWidgetEnabled = w.Enabled; break;
                         case "Brightness": IsBrightnessWidgetEnabled = w.Enabled; break;
                         case "Volume": IsVolumeWidgetEnabled = w.Enabled; break;
+                        case "AgyUsage": IsAgyUsageWidgetEnabled = w.Enabled; break;
                         case "Clock": IsClockWidgetEnabled = w.Enabled; break;
                         case "Battery": IsBatteryWidgetEnabled = w.Enabled; break;
                         case "CpuTemp": IsCpuTempWidgetEnabled = w.Enabled; break;
@@ -661,6 +681,7 @@ namespace DFRContentHost.ViewModels
             Companion = new CompanionViewModel(SmtcViewModel);
             RunningApps = new ObservableCollection<AppWindowInfo>();
             Telemetry = new TelemetryViewModel();
+            AgyTelemetry = new AgyTelemetryViewModel();
             Telemetry.WhenAnyValue(x => x.IsCpuTempAvailable)
                 .Subscribe(_ => this.RaisePropertyChanged(nameof(ShowCpuTempWidget)));
             Telemetry.WhenAnyValue(x => x.IsBatteryPresent)
@@ -1073,7 +1094,6 @@ namespace DFRContentHost.ViewModels
             _animStartWidth = ExpandedSliderWidth;
             _targetSliderWidth = target;
             _animStartTime = DateTime.UtcNow;
-            try { System.IO.File.AppendAllText(@"C:\Users\Gleb\.gemini\antigravity\scratch\DFRDisplayKm\click_log.txt", $"[{DateTime.Now:HH:mm:ss.fff}] AnimateSlider: start={_animStartWidth}, target={target}\n"); } catch { }
             Companion?.NotifyUserInteracting();
 
             if (_animTimer == null)
@@ -1219,7 +1239,6 @@ namespace DFRContentHost.ViewModels
                 {
                     if (sessionId == _powerMenuSessionId && IsPowerMenuActive)
                     {
-                        try { System.IO.File.AppendAllText(@"C:\Users\Gleb\.gemini\antigravity\scratch\DFRDisplayKm\click_log.txt", $"[{DateTime.Now:HH:mm:ss.fff}] Power menu auto-timeout triggered\n"); } catch { }
                         ClosePowerMenu();
                     }
                 });
@@ -1231,7 +1250,6 @@ namespace DFRContentHost.ViewModels
         {
             var now = DateTime.UtcNow;
             double elapsed = (now - _lastPowerMenuToggleTime).TotalMilliseconds;
-            try { System.IO.File.AppendAllText(@"C:\Users\Gleb\.gemini\antigravity\scratch\DFRDisplayKm\click_log.txt", $"[{DateTime.Now:HH:mm:ss.fff}] TogglePowerMenu: elapsed={elapsed:F0}, IsActive={IsPowerMenuActive}, targetWidth={_targetSliderWidth}\n"); } catch { }
 
             if (elapsed < 450) return;
             _lastPowerMenuToggleTime = now;
@@ -1248,7 +1266,6 @@ namespace DFRContentHost.ViewModels
 
         public void OpenPowerMenu()
         {
-            try { System.IO.File.AppendAllText(@"C:\Users\Gleb\.gemini\antigravity\scratch\DFRDisplayKm\click_log.txt", $"[{DateTime.Now:HH:mm:ss.fff}] OpenPowerMenu!\n"); } catch { }
             IsShutdownConfirming = false;
             IsPowerMenuActive = true;
             IsVolumeSliderActive = false;
@@ -1260,7 +1277,6 @@ namespace DFRContentHost.ViewModels
 
         public void ClosePowerMenu()
         {
-            try { System.IO.File.AppendAllText(@"C:\Users\Gleb\.gemini\antigravity\scratch\DFRDisplayKm\click_log.txt", $"[{DateTime.Now:HH:mm:ss.fff}] ClosePowerMenu! from {new System.Diagnostics.StackTrace(1, false)}\n"); } catch { }
             ++_powerMenuSessionId;
             ++_shutdownConfirmSessionId;
             IsShutdownConfirming = false;

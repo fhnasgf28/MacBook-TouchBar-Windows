@@ -92,6 +92,14 @@ namespace DFRContentHost
             Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
         }
 
+        private void OnAgyUsageClicked(object sender, RoutedEventArgs e)
+        {
+            ViewModel?.NotifyUserActive();
+            ViewModel?.Companion?.NotifyUserInteracting();
+            ViewModel?.AgyTelemetry?.CycleDisplayMode();
+            Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
+        }
+
         // Power Menu Handlers
         private void OnPowerClicked(object sender, RoutedEventArgs e)
         {
