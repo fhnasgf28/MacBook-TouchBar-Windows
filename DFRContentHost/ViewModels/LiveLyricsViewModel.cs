@@ -32,8 +32,38 @@ namespace DFRContentHost.ViewModels
 
         private SyncedLyricsResult _currentResult = SyncedLyricsResult.Empty;
         private int _activeLineIndex = -2;
+        private bool _isFetchingLyrics = false;
+        private bool _hasLyricsContent = false;
 
         public event Action<bool> LyricsModeChangedByUser;
+
+        private bool IsFetchingLyrics
+        {
+            get => _isFetchingLyrics;
+            set
+            {
+                if (_isFetchingLyrics != value)
+                {
+                    _isFetchingLyrics = value;
+                    this.RaisePropertyChanged(nameof(ShowLyricsStrip));
+                    this.RaisePropertyChanged(nameof(ShowStandardScrubber));
+                }
+            }
+        }
+
+        private bool HasLyricsContent
+        {
+            get => _hasLyricsContent;
+            set
+            {
+                if (_hasLyricsContent != value)
+                {
+                    _hasLyricsContent = value;
+                    this.RaisePropertyChanged(nameof(ShowLyricsStrip));
+                    this.RaisePropertyChanged(nameof(ShowStandardScrubber));
+                }
+            }
+        }
 
         private bool _isWidgetEnabled = true;
         public bool IsWidgetEnabled
@@ -67,7 +97,7 @@ namespace DFRContentHost.ViewModels
             }
         }
 
-        public bool ShowLyricsStrip => IsWidgetEnabled && IsLyricsModeActive;
+        public bool ShowLyricsStrip => IsWidgetEnabled && IsLyricsModeActive && (_hasLyricsContent || _isFetchingLyrics);
         public bool ShowStandardScrubber => !ShowLyricsStrip;
 
         public IBrush ToggleButtonBg => IsLyricsModeActive ? BrushToggleActiveBg : BrushToggleInactiveBg;
@@ -180,6 +210,8 @@ namespace DFRContentHost.ViewModels
             {
                 ApplyUi(() =>
                 {
+                    IsFetchingLyrics = false;
+                    HasLyricsContent = false;
                     CurrentLyricText = string.Empty;
                     NextLyricText = string.Empty;
                 });
@@ -188,6 +220,8 @@ namespace DFRContentHost.ViewModels
 
             ApplyUi(() =>
             {
+                IsFetchingLyrics = true;
+                HasLyricsContent = false;
                 CurrentLyricText = "Mencari lirik...";
                 NextLyricText = string.IsNullOrWhiteSpace(artist) ? title : $"{artist} \u00B7 {title}";
                 LyricOpacity = 0.85;
@@ -213,6 +247,8 @@ namespace DFRContentHost.ViewModels
 
                 ApplyUi(() =>
                 {
+                    IsFetchingLyrics = false;
+                    HasLyricsContent = _currentResult.HasSyncedLyrics;
                     UpdatePosition(_lastPosition);
                     InvalidateBar();
                 });
@@ -225,8 +261,10 @@ namespace DFRContentHost.ViewModels
                 if (_disposed || cts.IsCancellationRequested) return;
                 ApplyUi(() =>
                 {
+                    IsFetchingLyrics = false;
+                    HasLyricsContent = false;
                     CurrentLyricText = title;
-                    NextLyricText = "Lirik tidak tersedia";
+                    NextLyricText = string.Empty;
                     InvalidateBar();
                 });
             }

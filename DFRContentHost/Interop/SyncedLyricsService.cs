@@ -47,11 +47,13 @@ namespace DFRContentHost.Interop
     {
         public string Artist { get; }
         public string Track { get; }
+        public bool WasSplitFromTitle { get; }
 
-        public CleanedTrackQuery(string artist, string track)
+        public CleanedTrackQuery(string artist, string track, bool wasSplitFromTitle = false)
         {
             Artist = artist ?? string.Empty;
             Track = track ?? string.Empty;
+            WasSplitFromTitle = wasSplitFromTitle;
         }
     }
 
@@ -60,7 +62,7 @@ namespace DFRContentHost.Interop
         private static readonly HttpClient Http = CreateHttpClient();
 
         private static readonly Regex BracketNoiseRegex = new Regex(
-            @"\s*[\(\[\{](?:official\s*(?:music\s*)?(?:video|audio|mv|lyric(?:s)?\s*video)|lyric(?:s)?|audio|mv|m/v|hd|4k|hq|live|visualizer|full\s*song|explicit|remastered|feat\.?[^\)\]\}]*|ft\.?[^\)\]\}]*)[\)\]\}]",
+            @"\s*[\(\[\{](?:[^()\[\]{}]*(?:official|music\s*video|lyric(?:s)?|lirik|terjemahan|sub\s*indo|indo\s*sub|audio|mv|m/v|hd|4k|hq|live|visualizer|full\s*song|explicit|remastered|cover|acoustic|akustik|slowed|reverb|sped\s*up|nightcore|bass\s*boost|karaoke|instrumental|8d\s*audio|feat\.?|ft\.?|prod\.?)[^()\[\]{}]*)[\)\]\}]",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         private static readonly Regex PipeSuffixRegex = new Regex(
@@ -69,6 +71,14 @@ namespace DFRContentHost.Interop
 
         private static readonly Regex FeatSuffixRegex = new Regex(
             @"\s+(?:feat\.?|ft\.?)\s+.*$",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private static readonly Regex DashSeparatorRegex = new Regex(
+            @"\s+[-\u2013\u2014]\s+",
+            RegexOptions.Compiled);
+
+        private static readonly Regex ReuploaderChannelRegex = new Regex(
+            @"\b(?:lirik|lyric(?:s)?|musik|music|playlist|vibes|karaoke|indo\s*hits|lagu|clips|channel|tv)\b",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         private static readonly Regex LrcTimestampRegex = new Regex(
@@ -89,41 +99,64 @@ namespace DFRContentHost.Interop
         {
             string title = (rawTitle ?? string.Empty).Trim();
             string artist = (rawArtist ?? string.Empty).Trim();
+            bool wasSplit = false;
 
             // Clean YouTube auto-generated channel suffixes on artist
-            artist = Regex.Replace(artist, @"\s*-\s*Topic$", string.Empty, RegexOptions.IgnoreCase).Trim();
+            artist = Regex.Replace(artist, @"\s*[-\u2013\u2014]\s*Topic$", string.Empty, RegexOptions.IgnoreCase).Trim();
             artist = Regex.Replace(artist, @"VEVO$", string.Empty, RegexOptions.IgnoreCase).Trim();
             artist = Regex.Replace(artist, @"\s+Official$", string.Empty, RegexOptions.IgnoreCase).Trim();
 
-            // Strip pipe suffixes like " | 4K" or " | Official Video"
+            // Strip pipe suffixes like " | 4K" or " | Lirik Lagu"
             title = PipeSuffixRegex.Replace(title, string.Empty).Trim();
 
-            // Strip common bracketed YouTube/Spotify tags repeatedly
-            for (int pass = 0; pass < 3; pass++)
+            // Strip common bracketed YouTube/Spotify/Indonesian tags repeatedly
+            for (int pass = 0; pass < 4; pass++)
             {
                 string next = BracketNoiseRegex.Replace(title, string.Empty).Trim();
                 if (next == title) break;
                 title = next;
             }
 
-            // Detect classic YouTube "Artist - Track Title" format
-            int dashIdx = title.IndexOf(" - ", StringComparison.Ordinal);
-            if (dashIdx > 0 && dashIdx < title.Length - 3)
+            // Detect classic YouTube "Artist - Track Title" (supports -, en-dash, em-dash)
+            Match dashMatch = DashSeparatorRegex.Match(title);
+            if (dashMatch.Success && dashMatch.Index > 0 && dashMatch.Index + dashMatch.Length < title.Length)
             {
-                string left = title.Substring(0, dashIdx).Trim();
-                string right = title.Substring(dashIdx + 3).Trim();
+                string left = StripWrappingQuotes(title.Substring(0, dashMatch.Index).Trim());
+                string right = StripWrappingQuotes(title.Substring(dashMatch.Index + dashMatch.Length).Trim());
                 if (!string.IsNullOrEmpty(left) && !string.IsNullOrEmpty(right))
                 {
                     artist = left;
                     title = right;
+                    wasSplit = true;
                 }
+            }
+            else if (ReuploaderChannelRegex.IsMatch(artist))
+            {
+                // Channel is likely a YouTube lyrics/music re-uploader, not the actual singer
+                artist = string.Empty;
             }
 
             title = FeatSuffixRegex.Replace(title, string.Empty).Trim();
+            title = StripWrappingQuotes(title);
+            artist = StripWrappingQuotes(artist);
             title = Regex.Replace(title, @"\s{2,}", " ").Trim();
             artist = Regex.Replace(artist, @"\s{2,}", " ").Trim();
 
-            return new CleanedTrackQuery(artist, title);
+            return new CleanedTrackQuery(artist, title, wasSplit);
+        }
+
+        private static string StripWrappingQuotes(string s)
+        {
+            if (string.IsNullOrWhiteSpace(s) || s.Length < 2) return s;
+            char first = s[0];
+            char last = s[s.Length - 1];
+            if ((first == '"' && last == '"') ||
+                (first == '\'' && last == '\'') ||
+                (first == '\u201C' && last == '\u201D'))
+            {
+                return s.Substring(1, s.Length - 2).Trim();
+            }
+            return s;
         }
 
         public static List<LyricLine> ParseLrc(string lrcContent)
@@ -219,16 +252,36 @@ namespace DFRContentHost.Interop
                 fetched = await TryExactGetAsync(query.Artist, query.Track, duration, cancellationToken);
             }
 
-            // 2. Fallback to LRCLIB /api/search with duration proximity matching
+            // 2. Fallback to LRCLIB /api/search with artist + track
             if (fetched == null || !fetched.HasSyncedLyrics)
             {
                 string searchQ = string.IsNullOrWhiteSpace(query.Artist)
                     ? query.Track
                     : (query.Artist + " " + query.Track);
-                SyncedLyricsResult searched = await TrySearchAsync(searchQ, duration, cancellationToken);
+                SyncedLyricsResult searched = await TrySearchAsync(searchQ, duration, maxDeltaSeconds: 60.0, cancellationToken);
                 if (searched != null && (searched.HasSyncedLyrics || fetched == null))
                 {
                     fetched = searched;
+                }
+            }
+
+            // 3. Fallback for reversed YouTube titles ("Track - Artist")
+            if ((fetched == null || !fetched.HasSyncedLyrics) && query.WasSplitFromTitle && !string.IsNullOrWhiteSpace(query.Artist))
+            {
+                SyncedLyricsResult swapped = await TryExactGetAsync(query.Track, query.Artist, duration, cancellationToken);
+                if (swapped != null && swapped.HasSyncedLyrics)
+                {
+                    fetched = swapped;
+                }
+            }
+
+            // 4. Fallback to Track-Only search (handles re-uploader YouTube channels with strict duration proximity)
+            if ((fetched == null || !fetched.HasSyncedLyrics) && !string.IsNullOrWhiteSpace(query.Artist) && query.Track.Length >= 3)
+            {
+                SyncedLyricsResult trackOnly = await TrySearchAsync(query.Track, duration, maxDeltaSeconds: 25.0, cancellationToken);
+                if (trackOnly != null && trackOnly.HasSyncedLyrics)
+                {
+                    fetched = trackOnly;
                 }
             }
 
@@ -272,6 +325,7 @@ namespace DFRContentHost.Interop
         private static async Task<SyncedLyricsResult> TrySearchAsync(
             string searchQuery,
             TimeSpan duration,
+            double maxDeltaSeconds,
             CancellationToken ct)
         {
             try
@@ -296,9 +350,15 @@ namespace DFRContentHost.Interop
                     if (parsed.HasSyncedLyrics)
                     {
                         double candDur = ReadDoubleOrZero(item, "duration");
-                        double delta = (duration.TotalSeconds > 10 && candDur > 10)
+                        bool hasBothDurations = duration.TotalSeconds > 15 && candDur > 15;
+                        double delta = hasBothDurations
                             ? Math.Abs(candDur - duration.TotalSeconds)
-                            : 500.0;
+                            : 20.0;
+
+                        if (hasBothDurations && delta > maxDeltaSeconds)
+                        {
+                            continue;
+                        }
 
                         if (bestSynced == null || delta < bestDurationDelta)
                         {

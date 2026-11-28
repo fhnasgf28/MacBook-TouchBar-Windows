@@ -59,7 +59,11 @@ namespace TestLocator
             passed++;
             Console.WriteLine("[PASS] 12. GeminiLongPressAndLiveLyricsViewModel");
 
-            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/12)");
+            TestLyricsIndonesianNoiseReversedAndAutoFallback();
+            passed++;
+            Console.WriteLine("[PASS] 13. LyricsIndonesianNoiseReversedAndAutoFallback");
+
+            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/13)");
             return 0;
         }
 
@@ -551,6 +555,43 @@ namespace TestLocator
             lyricsVm.UpdatePosition(TimeSpan.FromSeconds(11.0));
             AssertEqual(lyricsVm.CurrentLyricText, "Second lyric line", "lyric-at-11s");
             AssertEqual(lyricsVm.NextLyricText, "Third lyric line", "next-lyric-at-11s");
+        }
+
+        private static void TestLyricsIndonesianNoiseReversedAndAutoFallback()
+        {
+            // 1. Clean Indonesian tags, en-dash separator, and quoted titles
+            var id1 = SyncedLyricsService.CleanTrackQuery("Bernadya \u2013 \"Satu Bulan\" (Lirik Lagu) [Terjemahan]", "Musik Lirik TV");
+            AssertEqual(id1.Artist, "Bernadya", "id-endash-artist");
+            AssertEqual(id1.Track, "Satu Bulan", "id-quoted-lirik-track");
+
+            var id2 = SyncedLyricsService.CleanTrackQuery("Sial (Official Lyric Video) [Slowed + Reverb]", "Lirik Lagu Indonesia");
+            AssertEqual(id2.Track, "Sial", "id-slowed-reverb-track");
+            AssertEqual(id2.Artist, "", "reuploader-channel-cleared");
+
+            // 2. Auto-fallback to standard scrubber when video has NO synced lyrics, then auto-resume on next song!
+            bool returnLyrics = false;
+            var sampleLines = SyncedLyricsService.ParseLrc("[00:02.00] Hello world lyric\n");
+            using var vm = new DFRContentHost.ViewModels.LiveLyricsViewModel(
+                startTimers: false,
+                lyricsFetcher: (t, a, d, ct) => System.Threading.Tasks.Task.FromResult(
+                    returnLyrics ? new SyncedLyricsResult(sampleLines, string.Empty, true) : SyncedLyricsResult.Empty));
+
+            vm.ToggleLyricsMode();
+            AssertEqual(vm.IsLyricsModeActive, true, "mode-active");
+
+            // Non-music YouTube tutorial -> no lyrics -> auto-fallback to standard scrubber!
+            vm.LoadTrackForTestAsync("Rust Async Tutorial Part 1", "Coding Channel", TimeSpan.FromMinutes(15)).GetAwaiter().GetResult();
+            AssertEqual(vm.IsLyricsModeActive, true, "mode-remains-armed");
+            AssertEqual(vm.ShowLyricsStrip, false, "auto-fallback-hides-empty-lyrics");
+            AssertEqual(vm.ShowStandardScrubber, true, "auto-fallback-shows-scrubber");
+
+            // Next item is a real song -> lyrics automatically appear without re-toggling!
+            returnLyrics = true;
+            vm.LoadTrackForTestAsync("Satu Bulan", "Bernadya", TimeSpan.FromSeconds(200)).GetAwaiter().GetResult();
+            vm.UpdatePosition(TimeSpan.FromSeconds(3.0));
+            AssertEqual(vm.ShowLyricsStrip, true, "auto-resumes-lyrics-for-song");
+            AssertEqual(vm.ShowStandardScrubber, false, "hides-scrubber-when-lyrics-found");
+            AssertEqual(vm.CurrentLyricText, "Hello world lyric", "auto-resumed-lyric-text");
         }
     }
 }
