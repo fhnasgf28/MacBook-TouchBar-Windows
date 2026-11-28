@@ -71,7 +71,15 @@ namespace TestLocator
             passed++;
             Console.WriteLine("[PASS] 15. TelemetryFourModeSystemMetricsCycle");
 
-            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/15)");
+            TestResponsiveMediaLayoutAndScrollMath();
+            passed++;
+            Console.WriteLine("[PASS] 16. ResponsiveMediaLayoutAndScrollMath");
+
+            TestScrollbarMetricsRubberBandAndScrubberWidth();
+            passed++;
+            Console.WriteLine("[PASS] 17. ScrollbarMetricsRubberBandAndScrubberWidth");
+
+            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/17)");
             return 0;
         }
 
@@ -683,6 +691,99 @@ namespace TestLocator
             vm.CycleDisplayMode();
             AssertEqual(vm.DisplayMode, 0, "cycled-back-to-mode-0");
             AssertEqual(vm.IsDefaultTelemetryMode, true, "default-mode-restored");
+        }
+
+        private static void TestResponsiveMediaLayoutAndScrollMath()
+        {
+            // 1. Spacious viewport (540px) in standard mode -> fits completely without scrolling
+            var spacious = DFRContentHost.ViewModels.ResponsiveLayoutHelper.ComputeMediaLayout(
+                availableWidth: 540.0,
+                hasThumbnail: true,
+                isLyricsMode: false,
+                isLyricsWidgetEnabled: true);
+            AssertEqual(spacious.IsScrollActive, false, "spacious-no-scroll");
+            AssertEqual(spacious.MaxScrollOffset, 0.0, "spacious-zero-max-scroll");
+            AssertEqual(spacious.TitleWidth >= 100.0 && spacious.TitleWidth <= 132.0, true, "spacious-title-range");
+            AssertEqual(spacious.ScrubberWidth >= 110.0 && spacious.ScrubberWidth <= 138.0, true, "spacious-scrubber-range");
+
+            // 2. Medium viewport (450px, e.g., Telemetry Mode 3) -> shrinks smoothly, still zero clipping!
+            var medium = DFRContentHost.ViewModels.ResponsiveLayoutHelper.ComputeMediaLayout(
+                availableWidth: 450.0,
+                hasThumbnail: true,
+                isLyricsMode: false,
+                isLyricsWidgetEnabled: true);
+            AssertEqual(medium.IsScrollActive, false, "medium-fits-responsively");
+            AssertEqual(medium.ContentTotalWidth <= 450.0, true, "medium-fits-within-450");
+            AssertEqual(medium.TitleWidth >= 72.0, true, "medium-title-readable");
+            AssertEqual(medium.ScrubberWidth >= 68.0, true, "medium-scrubber-usable");
+
+            // 3. Tight viewport (340px, e.g., slider expanded on narrow bar) -> locks readable minimums & enables scroll!
+            var tight = DFRContentHost.ViewModels.ResponsiveLayoutHelper.ComputeMediaLayout(
+                availableWidth: 340.0,
+                hasThumbnail: true,
+                isLyricsMode: false,
+                isLyricsWidgetEnabled: true);
+            AssertEqual(tight.IsScrollActive, true, "tight-enables-horizontal-scroll");
+            AssertEqual(tight.TitleWidth, 72.0, "tight-locks-min-title");
+            AssertEqual(tight.ScrubberWidth, 68.0, "tight-locks-min-scrubber");
+            AssertEqual(tight.MaxScrollOffset > 80.0, true, "tight-computes-positive-scroll-range");
+
+            // 4. Karaoke Lyrics mode: spacious fits wide (314px); tight (340px) locks 180px & enables scroll
+            var lyricsWide = DFRContentHost.ViewModels.ResponsiveLayoutHelper.ComputeMediaLayout(
+                availableWidth: 540.0,
+                hasThumbnail: true,
+                isLyricsMode: true,
+                isLyricsWidgetEnabled: true);
+            AssertEqual(lyricsWide.IsScrollActive, false, "lyrics-wide-no-scroll");
+            AssertEqual(lyricsWide.LyricsWidth, 314.0, "lyrics-wide-expands-to-314");
+
+            var lyricsTight = DFRContentHost.ViewModels.ResponsiveLayoutHelper.ComputeMediaLayout(
+                availableWidth: 340.0,
+                hasThumbnail: true,
+                isLyricsMode: true,
+                isLyricsWidgetEnabled: true);
+            AssertEqual(lyricsTight.IsScrollActive, true, "lyrics-tight-enables-scroll");
+            AssertEqual(lyricsTight.LyricsWidth, 180.0, "lyrics-tight-locks-180");
+            AssertEqual(lyricsTight.MaxScrollOffset, 66.0, "lyrics-tight-max-scroll-66");
+        }
+
+        private static void TestScrollbarMetricsRubberBandAndScrubberWidth()
+        {
+            // 1. No overflow -> scrollbar hidden
+            var hidden = DFRContentHost.ViewModels.ResponsiveLayoutHelper.ComputeScrollbarMetrics(400.0, 380.0, 0.0);
+            AssertEqual(hidden.IsVisible, false, "scrollbar-hidden-when-no-overflow");
+            AssertEqual(hidden.LeftFadeOpacity, 0.0, "left-fade-zero");
+            AssertEqual(hidden.RightFadeOpacity, 0.0, "right-fade-zero");
+
+            // 2. Overflow (viewport 300, total 600 -> maxScroll 300) at start, middle, and end
+            var start = DFRContentHost.ViewModels.ResponsiveLayoutHelper.ComputeScrollbarMetrics(300.0, 600.0, 0.0);
+            AssertEqual(start.IsVisible, true, "scrollbar-visible-start");
+            AssertEqual(start.TrackWidth, 292.0, "track-width-minus-padding");
+            AssertEqual(start.ThumbWidth, 146.0, "thumb-half-of-track");
+            AssertEqual(start.ThumbOffsetX, 0.0, "thumb-at-left-edge");
+            AssertEqual(start.LeftFadeOpacity, 0.0, "left-fade-off-at-start");
+            AssertEqual(start.RightFadeOpacity, 1.0, "right-fade-full-at-start");
+
+            var mid = DFRContentHost.ViewModels.ResponsiveLayoutHelper.ComputeScrollbarMetrics(300.0, 600.0, 150.0);
+            AssertEqual(mid.ThumbOffsetX, 73.0, "thumb-centered-at-midpoint");
+            AssertEqual(mid.LeftFadeOpacity, 1.0, "left-fade-full-at-mid");
+            AssertEqual(mid.RightFadeOpacity, 1.0, "right-fade-full-at-mid");
+
+            var end = DFRContentHost.ViewModels.ResponsiveLayoutHelper.ComputeScrollbarMetrics(300.0, 600.0, 300.0);
+            AssertEqual(end.ThumbOffsetX, 146.0, "thumb-at-right-edge");
+            AssertEqual(end.LeftFadeOpacity, 1.0, "left-fade-full-at-end");
+            AssertEqual(end.RightFadeOpacity, 0.0, "right-fade-off-at-end");
+
+            // 3. Rubber-band overscroll resistance
+            AssertEqual(Math.Round(DFRContentHost.ViewModels.ResponsiveLayoutHelper.ApplyRubberBand(-20.0, 100.0), 2), -6.0, "rubber-band-left");
+            AssertEqual(Math.Round(DFRContentHost.ViewModels.ResponsiveLayoutHelper.ApplyRubberBand(120.0, 100.0), 2), 106.0, "rubber-band-right");
+            AssertEqual(DFRContentHost.ViewModels.ResponsiveLayoutHelper.ApplyRubberBand(50.0, 100.0), 50.0, "rubber-band-interior");
+
+            // 4. Dynamic Scrubber fill & knob scaling math
+            var fillAtHalf = DFRContentHost.ViewModels.ResponsiveLayoutHelper.ComputeScrubberFill(80.0, 0.5);
+            var knobAtEnd = DFRContentHost.ViewModels.ResponsiveLayoutHelper.ComputeScrubberKnobX(80.0, 80.0);
+            AssertEqual(fillAtHalf, 40.0, "scrubber-fill-scales-with-width");
+            AssertEqual(knobAtEnd, 68.0, "scrubber-knob-clamps-to-width-minus-12");
         }
     }
 }

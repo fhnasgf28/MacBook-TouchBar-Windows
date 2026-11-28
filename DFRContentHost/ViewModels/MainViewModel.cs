@@ -203,8 +203,14 @@ namespace DFRContentHost.ViewModels
         public double MediaStripTranslateX
         {
             get => _mediaStripTranslateX;
-            set => this.RaiseAndSetIfChanged(ref _mediaStripTranslateX, value);
+            set
+            {
+                this.RaiseAndSetIfChanged(ref _mediaStripTranslateX, value);
+                this.RaisePropertyChanged(nameof(MediaCombinedTranslateX));
+            }
         }
+
+        public double MediaCombinedTranslateX => _mediaStripTranslateX - _mediaScrollOffset;
 
         private bool _userCollapsedMedia = false;
 
@@ -228,6 +234,12 @@ namespace DFRContentHost.ViewModels
         {
             _targetMediaActive = mediaActive;
             _modeCrossfadeStart = DateTime.UtcNow;
+            if (mediaActive)
+            {
+                StopMediaScrollAnimation();
+                MediaScrollOffset = 0.0;
+                RecalculateMediaLayout();
+            }
 
             if (_modeCrossfadeTimer == null)
             {
@@ -451,7 +463,149 @@ namespace DFRContentHost.ViewModels
         }
         public bool ShowAskGeminiWidget => IsAskGeminiWidgetEnabled && _expandedSliderWidth < 30.0;
 
-        public double GeminiTickerViewportWidth => Math.Max(140.0, AvailableDockWidth - (AskGemini != null && AskGemini.CanCopyAnswer ? 136.0 : 78.0));
+        public double GeminiTickerViewportWidth => Math.Max(140.0, AvailableLeftWidth - (AskGemini != null && AskGemini.CanCopyAnswer ? 136.0 : 78.0));
+
+        // Responsive Left Area Width (Media Strip, Dock, and Gemini Ticker)
+        private double _availableLeftWidth = 520.0;
+        public double AvailableLeftWidth
+        {
+            get => _availableLeftWidth;
+            set
+            {
+                if (Math.Abs(_availableLeftWidth - value) > 1.0)
+                {
+                    this.RaiseAndSetIfChanged(ref _availableLeftWidth, value);
+                    this.RaisePropertyChanged(nameof(AvailableMediaWidth));
+                    this.RaisePropertyChanged(nameof(GeminiTickerViewportWidth));
+                    if (AskGemini != null) AskGemini.ViewportWidth = GeminiTickerViewportWidth;
+                    _measuredMediaContentWidth = 0.0;
+                    RecalculateMediaLayout();
+                }
+            }
+        }
+        public double AvailableMediaWidth => _availableLeftWidth;
+
+        // Responsive Media Strip Sizing & Horizontal Touch Scroll
+        private double _mediaTitleWidth = 105.0;
+        public double MediaTitleWidth
+        {
+            get => _mediaTitleWidth;
+            set => this.RaiseAndSetIfChanged(ref _mediaTitleWidth, value);
+        }
+
+        private double _mediaScrubberWidth = 120.0;
+        public double MediaScrubberWidth
+        {
+            get => _mediaScrubberWidth;
+            set => this.RaiseAndSetIfChanged(ref _mediaScrubberWidth, value);
+        }
+
+        private double _mediaLyricsWidth = 292.0;
+        public double MediaLyricsWidth
+        {
+            get => _mediaLyricsWidth;
+            set => this.RaiseAndSetIfChanged(ref _mediaLyricsWidth, value);
+        }
+
+        private double _mediaTotalWidth = 500.0;
+        public double MediaTotalWidth
+        {
+            get => _mediaTotalWidth;
+            set => this.RaiseAndSetIfChanged(ref _mediaTotalWidth, value);
+        }
+
+        private double _mediaScrollOffset = 0.0;
+        public double MediaScrollOffset
+        {
+            get => _mediaScrollOffset;
+            set
+            {
+                this.RaiseAndSetIfChanged(ref _mediaScrollOffset, value);
+                this.RaisePropertyChanged(nameof(MediaCombinedTranslateX));
+                UpdateMediaScrollIndicators();
+                try { BridgeFrameBufferPlatform.TopLevel?.Invalidate(default); } catch { }
+            }
+        }
+
+        private double _mediaMaxScrollOffset = 0.0;
+        public double MediaMaxScrollOffset
+        {
+            get => _mediaMaxScrollOffset;
+            set => this.RaiseAndSetIfChanged(ref _mediaMaxScrollOffset, value);
+        }
+
+        private bool _isMediaScrollActive = false;
+        public bool IsMediaScrollActive
+        {
+            get => _isMediaScrollActive;
+            set => this.RaiseAndSetIfChanged(ref _isMediaScrollActive, value);
+        }
+
+        private double _mediaLeftFadeOpacity = 0.0;
+        public double MediaLeftFadeOpacity
+        {
+            get => _mediaLeftFadeOpacity;
+            set => this.RaiseAndSetIfChanged(ref _mediaLeftFadeOpacity, value);
+        }
+
+        private double _mediaRightFadeOpacity = 0.0;
+        public double MediaRightFadeOpacity
+        {
+            get => _mediaRightFadeOpacity;
+            set => this.RaiseAndSetIfChanged(ref _mediaRightFadeOpacity, value);
+        }
+
+        private double _mediaScrollbarTrackWidth = 0.0;
+        public double MediaScrollbarTrackWidth
+        {
+            get => _mediaScrollbarTrackWidth;
+            set => this.RaiseAndSetIfChanged(ref _mediaScrollbarTrackWidth, value);
+        }
+
+        private double _mediaScrollbarThumbWidth = 0.0;
+        public double MediaScrollbarThumbWidth
+        {
+            get => _mediaScrollbarThumbWidth;
+            set => this.RaiseAndSetIfChanged(ref _mediaScrollbarThumbWidth, value);
+        }
+
+        private double _mediaScrollbarThumbOffsetX = 0.0;
+        public double MediaScrollbarThumbOffsetX
+        {
+            get => _mediaScrollbarThumbOffsetX;
+            set => this.RaiseAndSetIfChanged(ref _mediaScrollbarThumbOffsetX, value);
+        }
+
+        private double _dockScrollbarTrackWidth = 0.0;
+        public double DockScrollbarTrackWidth
+        {
+            get => _dockScrollbarTrackWidth;
+            set => this.RaiseAndSetIfChanged(ref _dockScrollbarTrackWidth, value);
+        }
+
+        private double _dockScrollbarThumbWidth = 0.0;
+        public double DockScrollbarThumbWidth
+        {
+            get => _dockScrollbarThumbWidth;
+            set => this.RaiseAndSetIfChanged(ref _dockScrollbarThumbWidth, value);
+        }
+
+        private double _dockScrollbarThumbOffsetX = 0.0;
+        public double DockScrollbarThumbOffsetX
+        {
+            get => _dockScrollbarThumbOffsetX;
+            set => this.RaiseAndSetIfChanged(ref _dockScrollbarThumbOffsetX, value);
+        }
+
+        private double _measuredMediaContentWidth = 0.0;
+        public void UpdateMeasuredMediaWidth(double measuredWidth)
+        {
+            if (measuredWidth > 10.0 && Math.Abs(_measuredMediaContentWidth - measuredWidth) > 2.0)
+            {
+                _measuredMediaContentWidth = measuredWidth;
+                RecalculateMediaLayout();
+            }
+        }
 
         // Adaptive Dock Tabs & Horizontal Touch Scrolling
         private double _availableDockWidth = 500.0;
@@ -463,8 +617,6 @@ namespace DFRContentHost.ViewModels
                 if (Math.Abs(_availableDockWidth - value) > 1.0)
                 {
                     this.RaiseAndSetIfChanged(ref _availableDockWidth, value);
-                    this.RaisePropertyChanged(nameof(GeminiTickerViewportWidth));
-                    if (AskGemini != null) AskGemini.ViewportWidth = GeminiTickerViewportWidth;
                     RecalculateDockLayout();
                 }
             }
@@ -806,6 +958,14 @@ namespace DFRContentHost.ViewModels
                 .Subscribe(t => LiveLyrics.OnTrackChanged(t.Item1, t.Item2, t.Item3));
             SmtcViewModel.WhenAnyValue(x => x.Position)
                 .Subscribe(pos => LiveLyrics.UpdatePosition(pos));
+            SmtcViewModel.WhenAnyValue(x => x.ThumbnailAvailable)
+                .Subscribe(_ => RecalculateMediaLayout());
+            LiveLyrics.WhenAnyValue(x => x.ShowLyricsStrip, x => x.IsWidgetEnabled)
+                .Subscribe(_ =>
+                {
+                    _measuredMediaContentWidth = 0.0;
+                    RecalculateMediaLayout();
+                });
             Telemetry.WhenAnyValue(x => x.IsCpuTempAvailable)
                 .Subscribe(_ =>
                 {
@@ -1087,24 +1247,78 @@ namespace DFRContentHost.ViewModels
 
         public void UpdateFadeOpacities()
         {
-            if (!IsScrollModeActive || MaxScrollOffset <= 0.0)
-            {
-                LeftFadeOpacity = 0.0;
-                RightFadeOpacity = 0.0;
-                return;
-            }
-
-            LeftFadeOpacity = Math.Max(0.0, Math.Min(1.0, DockScrollOffset / 16.0));
-            double remaining = MaxScrollOffset - DockScrollOffset;
-            RightFadeOpacity = Math.Max(0.0, Math.Min(1.0, remaining / 16.0));
+            var sb = ResponsiveLayoutHelper.ComputeScrollbarMetrics(AvailableDockWidth, TotalDockWidth, DockScrollOffset);
+            LeftFadeOpacity = sb.LeftFadeOpacity;
+            RightFadeOpacity = sb.RightFadeOpacity;
+            DockScrollbarTrackWidth = sb.TrackWidth;
+            DockScrollbarThumbWidth = sb.ThumbWidth;
+            DockScrollbarThumbOffsetX = sb.ThumbOffsetX;
         }
 
-        // Horizontal Touch Scroll & Inertia Animation
+        public void RecalculateMediaLayout()
+        {
+            bool hasThumb = SmtcViewModel?.ThumbnailAvailable ?? false;
+            bool isLyrics = LiveLyrics?.ShowLyricsStrip ?? false;
+            bool lyricsEnabled = LiveLyrics?.IsWidgetEnabled ?? true;
+
+            var layout = ResponsiveLayoutHelper.ComputeMediaLayout(
+                AvailableMediaWidth,
+                hasThumb,
+                isLyrics,
+                lyricsEnabled,
+                _measuredMediaContentWidth);
+
+            MediaTitleWidth = layout.TitleWidth;
+            MediaScrubberWidth = layout.ScrubberWidth;
+            MediaLyricsWidth = layout.LyricsWidth;
+            if (SmtcViewModel != null)
+            {
+                SmtcViewModel.TitleContainerWidth = layout.TitleWidth;
+                SmtcViewModel.ScrubberTrackWidth = layout.ScrubberWidth;
+            }
+
+            MediaTotalWidth = layout.ContentTotalWidth;
+            MediaMaxScrollOffset = layout.MaxScrollOffset;
+            IsMediaScrollActive = layout.IsScrollActive;
+
+            if (!IsMediaScrollActive)
+            {
+                if (Math.Abs(_mediaScrollOffset) > 0.1)
+                {
+                    MediaScrollOffset = 0.0;
+                }
+            }
+            else if (_mediaScrollOffset > MediaMaxScrollOffset)
+            {
+                MediaScrollOffset = MediaMaxScrollOffset;
+            }
+
+            UpdateMediaScrollIndicators();
+            try { BridgeFrameBufferPlatform.TopLevel?.Invalidate(default); } catch { }
+        }
+
+        public void UpdateMediaScrollIndicators()
+        {
+            var sb = ResponsiveLayoutHelper.ComputeScrollbarMetrics(AvailableMediaWidth, MediaTotalWidth, MediaScrollOffset);
+            MediaLeftFadeOpacity = sb.LeftFadeOpacity;
+            MediaRightFadeOpacity = sb.RightFadeOpacity;
+            MediaScrollbarTrackWidth = sb.TrackWidth;
+            MediaScrollbarThumbWidth = sb.ThumbWidth;
+            MediaScrollbarThumbOffsetX = sb.ThumbOffsetX;
+        }
+
+        // Horizontal Touch Scroll & Inertia Animation (Dock + Media Strip)
         private DispatcherTimer _scrollAnimTimer;
         private double _targetScrollOffset = 0.0;
         private double _scrollVelocity = 0.0;
         private bool _isAnimatingToTarget = false;
         private bool _isInertiaActive = false;
+
+        private DispatcherTimer _mediaScrollAnimTimer;
+        private double _mediaTargetScrollOffset = 0.0;
+        private double _mediaScrollVelocity = 0.0;
+        private bool _isMediaAnimatingToTarget = false;
+        private bool _isMediaInertiaActive = false;
 
         private void InitScrollAnimation()
         {
@@ -1113,6 +1327,96 @@ namespace DFRContentHost.ViewModels
                 Interval = TimeSpan.FromMilliseconds(16)
             };
             _scrollAnimTimer.Tick += OnScrollAnimTick;
+
+            _mediaScrollAnimTimer = new DispatcherTimer(DispatcherPriority.Render)
+            {
+                Interval = TimeSpan.FromMilliseconds(16)
+            };
+            _mediaScrollAnimTimer.Tick += OnMediaScrollAnimTick;
+        }
+
+        private void OnMediaScrollAnimTick(object sender, EventArgs e)
+        {
+            if (_isMediaAnimatingToTarget)
+            {
+                double diff = _mediaTargetScrollOffset - MediaScrollOffset;
+                if (Math.Abs(diff) < 0.6)
+                {
+                    MediaScrollOffset = _mediaTargetScrollOffset;
+                    _isMediaAnimatingToTarget = false;
+                    _mediaScrollAnimTimer.Stop();
+                }
+                else
+                {
+                    MediaScrollOffset += diff * 0.28;
+                }
+                try { BridgeFrameBufferPlatform.TopLevel?.Invalidate(default); } catch { }
+            }
+            else if (_isMediaInertiaActive)
+            {
+                MediaScrollOffset -= _mediaScrollVelocity * 0.016;
+                _mediaScrollVelocity *= 0.90;
+
+                if (MediaScrollOffset < 0.0)
+                {
+                    MediaScrollOffset = 0.0;
+                    _isMediaInertiaActive = false;
+                    _mediaScrollAnimTimer.Stop();
+                }
+                else if (MediaScrollOffset > MediaMaxScrollOffset)
+                {
+                    MediaScrollOffset = MediaMaxScrollOffset;
+                    _isMediaInertiaActive = false;
+                    _mediaScrollAnimTimer.Stop();
+                }
+                else if (Math.Abs(_mediaScrollVelocity) < 15.0)
+                {
+                    _isMediaInertiaActive = false;
+                    _mediaScrollAnimTimer.Stop();
+                }
+                try { BridgeFrameBufferPlatform.TopLevel?.Invalidate(default); } catch { }
+            }
+            else
+            {
+                _mediaScrollAnimTimer.Stop();
+            }
+        }
+
+        public void SmoothScrollMediaTo(double targetOffset)
+        {
+            targetOffset = Math.Max(0.0, Math.Min(MediaMaxScrollOffset, targetOffset));
+            if (Math.Abs(targetOffset - MediaScrollOffset) < 1.0)
+            {
+                MediaScrollOffset = targetOffset;
+                return;
+            }
+
+            _mediaTargetScrollOffset = targetOffset;
+            _isMediaAnimatingToTarget = true;
+            _isMediaInertiaActive = false;
+            if (_mediaScrollAnimTimer != null && !_mediaScrollAnimTimer.IsEnabled)
+            {
+                _mediaScrollAnimTimer.Start();
+            }
+        }
+
+        public void StartMediaInertia(double velocity)
+        {
+            if (Math.Abs(velocity) < 60.0) return;
+            _mediaScrollVelocity = velocity;
+            _isMediaInertiaActive = true;
+            _isMediaAnimatingToTarget = false;
+            if (_mediaScrollAnimTimer != null && !_mediaScrollAnimTimer.IsEnabled)
+            {
+                _mediaScrollAnimTimer.Start();
+            }
+        }
+
+        public void StopMediaScrollAnimation()
+        {
+            _isMediaAnimatingToTarget = false;
+            _isMediaInertiaActive = false;
+            _mediaScrollAnimTimer?.Stop();
         }
 
         private void OnScrollAnimTick(object sender, EventArgs e)

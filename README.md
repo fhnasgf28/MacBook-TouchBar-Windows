@@ -37,7 +37,11 @@ Supports all Touch Bar MacBook Pro models (13", 15", 16" from 2016 through 2020 
    * **Keep-Awake / Caffeinate (Coffee Cup Icon):** 1-tap Win32 `SetThreadExecutionState` toggle glowing warm amber (`#FF9F0A`) while keeping display and system awake, cleanly released on exit.
    * **4-Mode System Telemetry:** Tap the right side of the Telemetry capsule (Battery/Temp) to cycle **Battery + CPU Temp** -> **CPU % · RAM GB** -> **Disk C: Free · Battery ETA** -> **Live Net ↓/↑ · Local IPv4** (skipping `169.254.*` Apple T2 USB NCM).
    * Spec & plan: `docs/2026-11-28-system-utilities-plan.md`.
-6. **One-Command Hot-Swap (`Deploy-CustomTouchBar.ps1`):**
+6. **Responsive Layout & Touch-Scrollable Media/Dock Bars:**
+   * Dynamically scales Media Title, Playback Scrubber, and Karaoke Lyrics widths to fit available space without clipping controls when YouTube/Spotify plays alongside extended Telemetry or AGY widgets.
+   * Automatically engages 60 FPS horizontal touch scrolling (rubber-band bounce, inertia, OLED edge fades, and sleek `2 px` top-edge scrollbar indicators) whenever Media Strip or App Dock overflows, while preserving scrubber seeking.
+   * Spec & plan: `docs/2026-11-28-responsive-scrollable-bar-plan.md`.
+7. **One-Command Hot-Swap (`Deploy-CustomTouchBar.ps1`):**
    * Compiles `Release` DLLs, backs up stock `.orig` binaries, hot-swaps `DFRContentHost.dll` & `TouchBarSettings.dll`, and restarts the detached Touch Bar host in ~5 seconds.
 
 ---

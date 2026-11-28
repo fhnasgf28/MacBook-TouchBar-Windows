@@ -46,7 +46,9 @@ namespace DFRContentHost
             };
 
             var rightControls = this.FindControl<StackPanel>("RightControlsPanel");
-            double lastNotifiedAvailable = 0.0;
+            var mediaContent = this.FindControl<StackPanel>("MediaStripContent");
+            double lastNotifiedLeft = 0.0;
+            double lastNotifiedDock = 0.0;
             this.LayoutUpdated += (s, e) =>
             {
                 if (ViewModel != null)
@@ -63,13 +65,24 @@ namespace DFRContentHost
                         ? rightControls.Bounds.Width
                         : (ViewModel.IsAnySliderActive ? 490.0 : 255.0);
 
-                    double dockAudioReserved = (ViewModel.SmtcViewModel != null && ViewModel.SmtcViewModel.IsAudioActive) ? 34.0 : 0.0;
-
-                    double available = Math.Max(120.0, totalWidth - escWidth - rightWidth - dockAudioReserved - 10.0);
-                    if (Math.Abs(available - lastNotifiedAvailable) > 2.0)
+                    double leftAvailable = Math.Max(160.0, totalWidth - escWidth - rightWidth - 6.0);
+                    if (Math.Abs(leftAvailable - lastNotifiedLeft) > 2.0)
                     {
-                        lastNotifiedAvailable = available;
-                        ViewModel.AvailableDockWidth = available;
+                        lastNotifiedLeft = leftAvailable;
+                        ViewModel.AvailableLeftWidth = leftAvailable;
+                    }
+
+                    double dockAudioReserved = (ViewModel.SmtcViewModel != null && ViewModel.SmtcViewModel.IsAudioActive) ? 34.0 : 0.0;
+                    double dockAvailable = Math.Max(120.0, leftAvailable - dockAudioReserved - 4.0);
+                    if (Math.Abs(dockAvailable - lastNotifiedDock) > 2.0)
+                    {
+                        lastNotifiedDock = dockAvailable;
+                        ViewModel.AvailableDockWidth = dockAvailable;
+                    }
+
+                    if (ViewModel.IsMediaStripVisible && mediaContent != null && mediaContent.Bounds.Width > 20.0)
+                    {
+                        ViewModel.UpdateMeasuredMediaWidth(mediaContent.Bounds.Width);
                     }
                 }
             };
@@ -80,6 +93,14 @@ namespace DFRContentHost
                 dockViewport.AddHandler(InputElement.PointerPressedEvent, OnDockPointerPressed, RoutingStrategies.Tunnel);
                 dockViewport.AddHandler(InputElement.PointerMovedEvent, OnDockPointerMoved, RoutingStrategies.Tunnel);
                 dockViewport.AddHandler(InputElement.PointerReleasedEvent, OnDockPointerReleased, RoutingStrategies.Tunnel);
+            }
+
+            var mediaViewport = this.FindControl<Grid>("MediaScrollViewport");
+            if (mediaViewport != null)
+            {
+                mediaViewport.AddHandler(InputElement.PointerPressedEvent, OnMediaPointerPressed, RoutingStrategies.Tunnel);
+                mediaViewport.AddHandler(InputElement.PointerMovedEvent, OnMediaPointerMoved, RoutingStrategies.Tunnel);
+                mediaViewport.AddHandler(InputElement.PointerReleasedEvent, OnMediaPointerReleased, RoutingStrategies.Tunnel);
             }
         }
 
@@ -683,15 +704,7 @@ namespace DFRContentHost
                 double newOffset = _dockTouchStartOffset - deltaX;
 
                 // Rubber-band resistance at boundaries
-                if (newOffset < 0.0)
-                {
-                    newOffset = newOffset * 0.3;
-                }
-                else if (newOffset > ViewModel.MaxScrollOffset)
-                {
-                    double over = newOffset - ViewModel.MaxScrollOffset;
-                    newOffset = ViewModel.MaxScrollOffset + (over * 0.3);
-                }
+                newOffset = ResponsiveLayoutHelper.ApplyRubberBand(newOffset, ViewModel.MaxScrollOffset);
 
                 ViewModel.DockScrollOffset = newOffset;
 
@@ -737,6 +750,117 @@ namespace DFRContentHost
                 }
             }
             _isDockPanning = false;
+        }
+
+        // Horizontal Touch Scroll & Inertia Gesture Handling for Responsive Media Strip
+        private bool _isMediaPointerDown = false;
+        private bool _isMediaPanning = false;
+        private Avalonia.Point _mediaTouchStartPt;
+        private Avalonia.Point _mediaTouchLastPt;
+        private DateTime _mediaTouchLastTime;
+        private double _mediaTouchStartOffset;
+        private double _mediaScrollVelocity;
+
+        private void OnMediaPointerPressed(object sender, PointerPressedEventArgs e)
+        {
+            ViewModel?.NotifyUserActive();
+            if (ViewModel == null || !ViewModel.IsMediaStripVisible || !ViewModel.IsMediaScrollActive)
+            {
+                _isMediaPointerDown = false;
+                return;
+            }
+
+            // Never hijack horizontal touch dragging inside the playback scrubber track
+            if (ViewModel.LiveLyrics == null || ViewModel.LiveLyrics.ShowStandardScrubber)
+            {
+                var scrubber = this.FindControl<Border>("ScrubberTrackBorder");
+                if (scrubber != null && scrubber.Bounds.Width > 0)
+                {
+                    var scPt = e.GetPosition(scrubber);
+                    if (scPt.X >= 0 && scPt.X <= scrubber.Bounds.Width && scPt.Y >= 0 && scPt.Y <= scrubber.Bounds.Height)
+                    {
+                        _isMediaPointerDown = false;
+                        return;
+                    }
+                }
+            }
+
+            var pt = e.GetPosition(this);
+            _isMediaPointerDown = true;
+            _isMediaPanning = false;
+            _mediaTouchStartPt = pt;
+            _mediaTouchLastPt = pt;
+            _mediaTouchLastTime = DateTime.UtcNow;
+            _mediaTouchStartOffset = ViewModel.MediaScrollOffset;
+            _mediaScrollVelocity = 0.0;
+
+            ViewModel.StopMediaScrollAnimation();
+        }
+
+        private void OnMediaPointerMoved(object sender, PointerEventArgs e)
+        {
+            if (!_isMediaPointerDown || ViewModel == null) return;
+
+            var pt = e.GetPosition(this);
+            double deltaX = pt.X - _mediaTouchStartPt.X;
+
+            if (!_isMediaPanning && Math.Abs(deltaX) >= 8.0)
+            {
+                _isMediaPanning = true;
+                ViewModel.Companion?.NotifyUserInteracting();
+                var viewport = this.FindControl<Grid>("MediaScrollViewport");
+                if (viewport != null)
+                {
+                    e.Device.Capture(viewport);
+                }
+            }
+
+            if (_isMediaPanning && ViewModel.IsMediaScrollActive)
+            {
+                double rawOffset = _mediaTouchStartOffset - deltaX;
+                ViewModel.MediaScrollOffset = ResponsiveLayoutHelper.ApplyRubberBand(rawOffset, ViewModel.MediaMaxScrollOffset);
+
+                var now = DateTime.UtcNow;
+                double dt = (now - _mediaTouchLastTime).TotalSeconds;
+                if (dt > 0.005)
+                {
+                    _mediaScrollVelocity = (pt.X - _mediaTouchLastPt.X) / dt;
+                    _mediaTouchLastTime = now;
+                    _mediaTouchLastPt = pt;
+                }
+
+                e.Handled = true;
+                Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
+            }
+        }
+
+        private void OnMediaPointerReleased(object sender, PointerReleasedEventArgs e)
+        {
+            if (!_isMediaPointerDown || ViewModel == null) return;
+            _isMediaPointerDown = false;
+
+            if (_isMediaPanning)
+            {
+                e.Device.Capture(null);
+                if (ViewModel.IsMediaScrollActive)
+                {
+                    e.Handled = true;
+
+                    if (ViewModel.MediaScrollOffset < 0.0)
+                    {
+                        ViewModel.SmoothScrollMediaTo(0.0);
+                    }
+                    else if (ViewModel.MediaScrollOffset > ViewModel.MediaMaxScrollOffset)
+                    {
+                        ViewModel.SmoothScrollMediaTo(ViewModel.MediaMaxScrollOffset);
+                    }
+                    else
+                    {
+                        ViewModel.StartMediaInertia(_mediaScrollVelocity);
+                    }
+                }
+            }
+            _isMediaPanning = false;
         }
     }
 }

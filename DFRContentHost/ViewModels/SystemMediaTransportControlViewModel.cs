@@ -174,8 +174,30 @@ namespace DFRContentHost.ViewModels
             }
         }
 
-        public double ScrubberFillWidth => Math.Max(0, Math.Min(120, 120 * ProgressRatio));
-        public double ScrubberKnobX => Math.Max(0.0, Math.Min(108.0, ScrubberFillWidth - 6.0));
+        private double _scrubberTrackWidth = 120.0;
+        public double ScrubberTrackWidth
+        {
+            get => _scrubberTrackWidth;
+            set
+            {
+                if (Math.Abs(_scrubberTrackWidth - value) > 0.5)
+                {
+                    this.RaiseAndSetIfChanged(ref _scrubberTrackWidth, Math.Max(40.0, value));
+                    this.RaisePropertyChanged(nameof(ScrubberFillWidth));
+                    this.RaisePropertyChanged(nameof(ScrubberKnobX));
+                }
+            }
+        }
+
+        private double _titleContainerWidth = 105.0;
+        public double TitleContainerWidth
+        {
+            get => _titleContainerWidth;
+            set => this.RaiseAndSetIfChanged(ref _titleContainerWidth, Math.Max(50.0, value));
+        }
+
+        public double ScrubberFillWidth => ResponsiveLayoutHelper.ComputeScrubberFill(ScrubberTrackWidth, ProgressRatio);
+        public double ScrubberKnobX => ResponsiveLayoutHelper.ComputeScrubberKnobX(ScrubberTrackWidth, ScrubberFillWidth);
 
         private double _bar1Height = 3.0;
         public double Bar1Height
@@ -321,7 +343,7 @@ namespace DFRContentHost.ViewModels
             double titleWidth = MeasureTextWidth(MediaTitle, 11.0);
             double artistWidth = MeasureTextWidth(MediaArtist, 9.0);
             double maxTextWidth = Math.Max(titleWidth, artistWidth);
-            const double containerWidth = 105.0;
+            double containerWidth = Math.Max(50.0, TitleContainerWidth);
 
             if (maxTextWidth <= containerWidth - 3.0)
             {

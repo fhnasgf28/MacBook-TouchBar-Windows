@@ -107,165 +107,206 @@
         <!-- LEFT / CENTER AREA: Media or Running Apps Dock -->
         <Grid Grid.Column="0" Name="DockLeftAreaGrid" VerticalAlignment="Center" HorizontalAlignment="Stretch" ClipToBounds="True">
 
-          <!-- 4A. macOS Media Strip with Interactive Scrubber (When Media is Active) -->
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left"
-                      Opacity="{Binding MediaStripOpacity}" IsVisible="{Binding IsMediaStripVisible}">
-            <StackPanel.RenderTransform>
-              <TranslateTransform X="{Binding MediaStripTranslateX}" />
-            </StackPanel.RenderTransform>
+          <!-- 4A. Responsive & Touch-Scrollable macOS Media Strip with Interactive Scrubber / Karaoke Lyrics -->
+          <Grid Name="MediaScrollViewport" Width="{Binding AvailableMediaWidth}" Background="Transparent"
+                ClipToBounds="True" VerticalAlignment="Center" HorizontalAlignment="Left"
+                Opacity="{Binding MediaStripOpacity}" IsVisible="{Binding IsMediaStripVisible}">
 
-            <!-- 1. macOS Animated Audio Equalizer -->
-            <Border Margin="4,2,2,2" Height="26" Width="26" Background="#262629" CornerRadius="8" VerticalAlignment="Center">
-              <Button Width="26" Height="26" Click="OnPlayPauseClicked"
-                      BorderThickness="0" Background="Transparent" Padding="0"
-                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                  <Border Width="2.5" Height="{Binding SmtcViewModel.Bar1Height}" Background="#FA243C" CornerRadius="1.25" Margin="1,0" VerticalAlignment="Center" />
-                  <Border Width="2.5" Height="{Binding SmtcViewModel.Bar2Height}" Background="#FF375F" CornerRadius="1.25" Margin="1,0" VerticalAlignment="Center" />
-                  <Border Width="2.5" Height="{Binding SmtcViewModel.Bar3Height}" Background="#FA243C" CornerRadius="1.25" Margin="1,0" VerticalAlignment="Center" />
-                  <Border Width="2.5" Height="{Binding SmtcViewModel.Bar4Height}" Background="#FF453A" CornerRadius="1.25" Margin="1,0" VerticalAlignment="Center" />
-                </StackPanel>
-              </Button>
-            </Border>
+            <StackPanel Name="MediaStripContent" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+              <StackPanel.RenderTransform>
+                <TranslateTransform X="{Binding MediaCombinedTranslateX}" />
+              </StackPanel.RenderTransform>
 
-            <!-- 2. Album Art Thumbnail -->
-            <Border Margin="2,2,3,2" Width="26" Height="26" Background="#262629" CornerRadius="6"
-                    IsVisible="{Binding SmtcViewModel.ThumbnailAvailable}" Opacity="{Binding SmtcViewModel.TrackOpacity}" ClipToBounds="True">
-              <Image Source="{Binding SmtcViewModel.MediaThumbnail}" Width="26" Height="26" />
-            </Border>
+              <!-- 1. macOS Animated Audio Equalizer -->
+              <Border Margin="4,2,2,2" Height="26" Width="26" Background="#262629" CornerRadius="8" VerticalAlignment="Center">
+                <Button Width="26" Height="26" Click="OnPlayPauseClicked"
+                        BorderThickness="0" Background="Transparent" Padding="0"
+                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Border Width="2.5" Height="{Binding SmtcViewModel.Bar1Height}" Background="#FA243C" CornerRadius="1.25" Margin="1,0" VerticalAlignment="Center" />
+                    <Border Width="2.5" Height="{Binding SmtcViewModel.Bar2Height}" Background="#FF375F" CornerRadius="1.25" Margin="1,0" VerticalAlignment="Center" />
+                    <Border Width="2.5" Height="{Binding SmtcViewModel.Bar3Height}" Background="#FA243C" CornerRadius="1.25" Margin="1,0" VerticalAlignment="Center" />
+                    <Border Width="2.5" Height="{Binding SmtcViewModel.Bar4Height}" Background="#FF453A" CornerRadius="1.25" Margin="1,0" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </Border>
 
-            <!-- Media Title & Artist (Hidden when Karaoke Lyrics Mode is active) -->
-            <Border Width="105" Height="26" VerticalAlignment="Center" Margin="2,0,2,0" ClipToBounds="True"
-                    Opacity="{Binding SmtcViewModel.TrackOpacity}"
-                    IsVisible="{Binding LiveLyrics.ShowStandardScrubber}">
-              <Canvas Width="105" Height="26" ClipToBounds="True">
-                <!-- StackPanel 1: Main Stream -->
-                <StackPanel Canvas.Left="{Binding SmtcViewModel.TitleScrollOffsetCombined}" Canvas.Top="0"
-                            Orientation="Vertical" VerticalAlignment="Center">
-                  <TextBlock Foreground="#F2F2F7" FontSize="11" FontWeight="SemiBold"
-                             FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
-                             Text="{Binding SmtcViewModel.MediaTitle}"
-                             TextWrapping="NoWrap" />
-                  <TextBlock Foreground="#8E8E93" FontSize="9"
-                             FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
-                             Text="{Binding SmtcViewModel.MediaArtist}"
-                             TextWrapping="NoWrap" />
-                </StackPanel>
+              <!-- 2. Album Art Thumbnail -->
+              <Border Margin="2,2,3,2" Width="26" Height="26" Background="#262629" CornerRadius="6"
+                      IsVisible="{Binding SmtcViewModel.ThumbnailAvailable}" Opacity="{Binding SmtcViewModel.TrackOpacity}" ClipToBounds="True">
+                <Image Source="{Binding SmtcViewModel.MediaThumbnail}" Width="26" Height="26" />
+              </Border>
 
-                <!-- StackPanel 2: Follower for Infinite Continuous Seamless Scrolling -->
-                <StackPanel Canvas.Left="{Binding SmtcViewModel.TitleSecondScrollOffsetCombined}" Canvas.Top="0"
-                            Orientation="Vertical" VerticalAlignment="Center"
-                            IsVisible="{Binding SmtcViewModel.IsMarqueeActive}">
-                  <TextBlock Foreground="#F2F2F7" FontSize="11" FontWeight="SemiBold"
-                             FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
-                             Text="{Binding SmtcViewModel.MediaTitle}"
-                             TextWrapping="NoWrap" />
-                  <TextBlock Foreground="#8E8E93" FontSize="9"
-                             FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
-                             Text="{Binding SmtcViewModel.MediaArtist}"
-                             TextWrapping="NoWrap" />
-                </StackPanel>
-              </Canvas>
-            </Border>
+              <!-- Media Title & Artist (Responsive Width, Hidden when Karaoke Lyrics Mode is active) -->
+              <Border Width="{Binding MediaTitleWidth}" Height="26" VerticalAlignment="Center" Margin="2,0,2,0" ClipToBounds="True"
+                      Opacity="{Binding SmtcViewModel.TrackOpacity}"
+                      IsVisible="{Binding LiveLyrics.ShowStandardScrubber}">
+                <Canvas Width="{Binding MediaTitleWidth}" Height="26" ClipToBounds="True">
+                  <!-- StackPanel 1: Main Stream -->
+                  <StackPanel Canvas.Left="{Binding SmtcViewModel.TitleScrollOffsetCombined}" Canvas.Top="0"
+                              Orientation="Vertical" VerticalAlignment="Center">
+                    <TextBlock Foreground="#F2F2F7" FontSize="11" FontWeight="SemiBold"
+                               FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
+                               Text="{Binding SmtcViewModel.MediaTitle}"
+                               TextWrapping="NoWrap" />
+                    <TextBlock Foreground="#8E8E93" FontSize="9"
+                               FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
+                               Text="{Binding SmtcViewModel.MediaArtist}"
+                               TextWrapping="NoWrap" />
+                  </StackPanel>
 
-            <!-- Interactive Scrubber & Timeline (Hidden when Karaoke Lyrics Mode is active) -->
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="1,0"
-                        IsVisible="{Binding LiveLyrics.ShowStandardScrubber}">
-              <!-- Current Time -->
-              <TextBlock Foreground="#AEAEB2" FontSize="10" FontWeight="Medium" VerticalAlignment="Center"
-                         FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
-                         Width="30" TextAlignment="Right" Text="{Binding SmtcViewModel.PositionText}" />
-
-              <!-- Full-height touch target with centered slim capsule track -->
-              <Border Name="ScrubberTrackBorder" Width="120" Height="26" Background="Transparent" Margin="3,0"
-                      PointerPressed="OnScrubberTrackPointer" PointerMoved="OnScrubberTrackPointer">
-                <Canvas Width="120" Height="14" VerticalAlignment="Center" ClipToBounds="True">
-                  <!-- Background Track -->
-                  <Border Canvas.Top="3" Width="120" Height="8" CornerRadius="4" Background="#262629" />
-                  <!-- Progress Fill -->
-                  <Border Canvas.Top="3" Width="{Binding SmtcViewModel.ScrubberFillWidth}" Height="8" CornerRadius="4" Background="#FFFFFF" />
-                  <!-- Playhead Knob -->
-                  <Border Canvas.Left="{Binding SmtcViewModel.ScrubberKnobX}" Canvas.Top="1" Width="12" Height="12"
-                          CornerRadius="6" Background="#FFFFFF" BorderBrush="#3A3A3E" BorderThickness="1.5" />
+                  <!-- StackPanel 2: Follower for Infinite Continuous Seamless Scrolling -->
+                  <StackPanel Canvas.Left="{Binding SmtcViewModel.TitleSecondScrollOffsetCombined}" Canvas.Top="0"
+                              Orientation="Vertical" VerticalAlignment="Center"
+                              IsVisible="{Binding SmtcViewModel.IsMarqueeActive}">
+                    <TextBlock Foreground="#F2F2F7" FontSize="11" FontWeight="SemiBold"
+                               FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
+                               Text="{Binding SmtcViewModel.MediaTitle}"
+                               TextWrapping="NoWrap" />
+                    <TextBlock Foreground="#8E8E93" FontSize="9"
+                               FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
+                               Text="{Binding SmtcViewModel.MediaArtist}"
+                               TextWrapping="NoWrap" />
+                  </StackPanel>
                 </Canvas>
               </Border>
 
-              <!-- Total Duration -->
-              <TextBlock Foreground="#8E8E93" FontSize="10" FontWeight="Medium" VerticalAlignment="Center"
-                         FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
-                         Width="30" TextAlignment="Left" Text="{Binding SmtcViewModel.DurationText}" />
+              <!-- Interactive Scrubber & Timeline (Responsive Width, Hidden when Karaoke Lyrics Mode is active) -->
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="1,0"
+                          IsVisible="{Binding LiveLyrics.ShowStandardScrubber}">
+                <!-- Current Time -->
+                <TextBlock Foreground="#AEAEB2" FontSize="10" FontWeight="Medium" VerticalAlignment="Center"
+                           FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
+                           Width="28" TextAlignment="Right" Text="{Binding SmtcViewModel.PositionText}" />
+
+                <!-- Full-height touch target with centered slim capsule track -->
+                <Border Name="ScrubberTrackBorder" Width="{Binding MediaScrubberWidth}" Height="26" Background="Transparent" Margin="3,0"
+                        PointerPressed="OnScrubberTrackPointer" PointerMoved="OnScrubberTrackPointer">
+                  <Canvas Width="{Binding MediaScrubberWidth}" Height="14" VerticalAlignment="Center" ClipToBounds="True">
+                    <!-- Background Track -->
+                    <Border Canvas.Top="3" Width="{Binding MediaScrubberWidth}" Height="8" CornerRadius="4" Background="#262629" />
+                    <!-- Progress Fill -->
+                    <Border Canvas.Top="3" Width="{Binding SmtcViewModel.ScrubberFillWidth}" Height="8" CornerRadius="4" Background="#FFFFFF" />
+                    <!-- Playhead Knob -->
+                    <Border Canvas.Left="{Binding SmtcViewModel.ScrubberKnobX}" Canvas.Top="1" Width="12" Height="12"
+                            CornerRadius="6" Background="#FFFFFF" BorderBrush="#3A3A3E" BorderThickness="1.5" />
+                  </Canvas>
+                </Border>
+
+                <!-- Total Duration -->
+                <TextBlock Foreground="#8E8E93" FontSize="10" FontWeight="Medium" VerticalAlignment="Center"
+                           FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
+                           Width="28" TextAlignment="Left" Text="{Binding SmtcViewModel.DurationText}" />
+              </StackPanel>
+
+              <!-- LIVE SYNCED KARAOKE LYRICS STRIP (Responsive Width, YouTube / YT Music / Spotify) -->
+              <Border Width="{Binding MediaLyricsWidth}" Height="26" Margin="2,0" Padding="8,0" Background="#1C1C20"
+                      BorderBrush="#342630" BorderThickness="1" CornerRadius="8" ClipToBounds="True"
+                      VerticalAlignment="Center" IsVisible="{Binding LiveLyrics.ShowLyricsStrip}">
+                <StackPanel Orientation="Vertical" VerticalAlignment="Center"
+                            Opacity="{Binding LiveLyrics.LyricOpacity}">
+                  <StackPanel.RenderTransform>
+                    <TranslateTransform Y="{Binding LiveLyrics.LyricTranslateY}" />
+                  </StackPanel.RenderTransform>
+                  <TextBlock Text="{Binding LiveLyrics.CurrentLyricText}" Foreground="#FFFFFF"
+                             FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
+                             FontSize="10.5" FontWeight="SemiBold" TextWrapping="NoWrap" />
+                  <TextBlock Text="{Binding LiveLyrics.NextLyricText}" Foreground="#8E8E93"
+                             FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
+                             FontSize="8.5" FontWeight="Regular" TextWrapping="NoWrap" />
+                </StackPanel>
+              </Border>
+
+              <!-- Playback Controls -->
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="2,0">
+                <!-- Previous Track -->
+                <Border Margin="1.5,2" Width="28" Height="26" Background="#262629" CornerRadius="8">
+                  <Button Width="28" Height="26" Click="OnPrevClicked"
+                          BorderThickness="0" Background="Transparent" Foreground="#F2F2F7"
+                          FontFamily="Segoe MDL2 Assets" FontSize="11" Content="&#xE100;"
+                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                  </Button>
+                </Border>
+
+                <!-- Play / Pause -->
+                <Border Margin="1.5,2" Width="32" Height="26" Background="#262629" CornerRadius="8">
+                  <Button Width="32" Height="26" Click="OnPlayPauseClicked"
+                          BorderThickness="0" Background="Transparent" Foreground="#FFFFFF"
+                          FontFamily="Segoe MDL2 Assets" FontSize="12" Content="{Binding SmtcViewModel.PlayPauseGlyph}"
+                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+                </Border>
+
+                <!-- Next Track -->
+                <Border Margin="1.5,2" Width="28" Height="26" Background="#262629" CornerRadius="8">
+                  <Button Width="28" Height="26" Click="OnNextClicked"
+                          BorderThickness="0" Background="Transparent" Foreground="#F2F2F7"
+                          FontFamily="Segoe MDL2 Assets" FontSize="11" Content="&#xE101;"
+                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+                </Border>
+
+                <!-- Live Synced Karaoke Lyrics Toggle (Vector SVG Microphone) -->
+                <Border Margin="1.5,2" Width="26" Height="26" Background="{Binding LiveLyrics.ToggleButtonBg}" CornerRadius="8"
+                        IsVisible="{Binding LiveLyrics.IsWidgetEnabled}">
+                  <Button Width="26" Height="26" Click="OnToggleLyricsClicked"
+                          BorderThickness="0" Background="Transparent" Padding="0"
+                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                    <Path Width="11" Height="13" Stretch="Uniform"
+                          Data="M 6,1 C 4.6,1 3.5,2.1 3.5,3.5 L 3.5,7.5 C 3.5,8.9 4.6,10 6,10 C 7.4,10 8.5,8.9 8.5,7.5 L 8.5,3.5 C 8.5,2.1 7.4,1 6,1 Z M 2,7.5 C 2,9.7 3.8,11.5 6,11.5 C 8.2,11.5 10,9.7 10,7.5 M 6,11.5 L 6,14 M 4,14 L 8,14"
+                          Stroke="{Binding LiveLyrics.ToggleButtonFg}" StrokeThickness="1.35"
+                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                          IsHitTestVisible="False" />
+                  </Button>
+                </Border>
+
+                <!-- Collapse / Minimize Media Strip to Left and Open Normal Tabs -->
+                <Border Margin="1.5,2" Width="26" Height="26" Background="#262629" CornerRadius="8">
+                  <Button Width="26" Height="26" Click="OnCollapseMediaClicked"
+                          BorderThickness="0" Background="Transparent" Padding="0"
+                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                    <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="#8E8E93"
+                               Text="&#xE76B;" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Button>
+                </Border>
+              </StackPanel>
             </StackPanel>
 
-            <!-- LIVE SYNCED KARAOKE LYRICS STRIP (YouTube / YT Music / Spotify) -->
-            <Border Width="292" Height="26" Margin="2,0" Padding="8,0" Background="#1C1C20"
-                    BorderBrush="#342630" BorderThickness="1" CornerRadius="8" ClipToBounds="True"
-                    VerticalAlignment="Center" IsVisible="{Binding LiveLyrics.ShowLyricsStrip}">
-              <StackPanel Orientation="Vertical" VerticalAlignment="Center"
-                          Opacity="{Binding LiveLyrics.LyricOpacity}">
-                <StackPanel.RenderTransform>
-                  <TranslateTransform Y="{Binding LiveLyrics.LyricTranslateY}" />
-                </StackPanel.RenderTransform>
-                <TextBlock Text="{Binding LiveLyrics.CurrentLyricText}" Foreground="#FFFFFF"
-                           FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
-                           FontSize="10.5" FontWeight="SemiBold" TextWrapping="NoWrap" />
-                <TextBlock Text="{Binding LiveLyrics.NextLyricText}" Foreground="#8E8E93"
-                           FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
-                           FontSize="8.5" FontWeight="Regular" TextWrapping="NoWrap" />
-              </StackPanel>
+            <!-- Media Strip Left Edge Fade Mask -->
+            <Border Width="18" HorizontalAlignment="Left" VerticalAlignment="Stretch"
+                    IsHitTestVisible="False" IsVisible="{Binding IsMediaScrollActive}"
+                    Opacity="{Binding MediaLeftFadeOpacity}">
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                  <GradientStop Color="#E6000000" Offset="0.0" />
+                  <GradientStop Color="#00000000" Offset="1.0" />
+                </LinearGradientBrush>
+              </Border.Background>
             </Border>
 
-            <!-- Playback Controls -->
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="2,0">
-              <!-- Previous Track -->
-              <Border Margin="2" Width="30" Height="26" Background="#262629" CornerRadius="8">
-                <Button Width="30" Height="26" Click="OnPrevClicked"
-                        BorderThickness="0" Background="Transparent" Foreground="#F2F2F7"
-                        FontFamily="Segoe MDL2 Assets" FontSize="11" Content="&#xE100;"
-                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
-                </Button>
-              </Border>
+            <!-- Media Strip Right Edge Fade Mask -->
+            <Border Width="18" HorizontalAlignment="Right" VerticalAlignment="Stretch"
+                    IsHitTestVisible="False" IsVisible="{Binding IsMediaScrollActive}"
+                    Opacity="{Binding MediaRightFadeOpacity}">
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                  <GradientStop Color="#00000000" Offset="0.0" />
+                  <GradientStop Color="#E6000000" Offset="1.0" />
+                </LinearGradientBrush>
+              </Border.Background>
+            </Border>
 
-              <!-- Play / Pause -->
-              <Border Margin="2" Width="34" Height="26" Background="#262629" CornerRadius="8">
-                <Button Width="34" Height="26" Click="OnPlayPauseClicked"
-                        BorderThickness="0" Background="Transparent" Foreground="#FFFFFF"
-                        FontFamily="Segoe MDL2 Assets" FontSize="12" Content="{Binding SmtcViewModel.PlayPauseGlyph}"
-                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+            <!-- Media Strip Slim Top Scrollbar Indicator -->
+            <Grid Height="2" Width="{Binding MediaScrollbarTrackWidth}"
+                  HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4,0,4,0"
+                  IsHitTestVisible="False" IsVisible="{Binding IsMediaScrollActive}">
+              <Border Height="2" Background="#485A5A62" CornerRadius="1" />
+              <Border HorizontalAlignment="Left" Height="2" Width="{Binding MediaScrollbarThumbWidth}"
+                      Background="#CCE5E5EA" CornerRadius="1">
+                <Border.RenderTransform>
+                  <TranslateTransform X="{Binding MediaScrollbarThumbOffsetX}" />
+                </Border.RenderTransform>
               </Border>
-
-              <!-- Next Track -->
-              <Border Margin="2" Width="30" Height="26" Background="#262629" CornerRadius="8">
-                <Button Width="30" Height="26" Click="OnNextClicked"
-                        BorderThickness="0" Background="Transparent" Foreground="#F2F2F7"
-                        FontFamily="Segoe MDL2 Assets" FontSize="11" Content="&#xE101;"
-                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
-              </Border>
-
-              <!-- Live Synced Karaoke Lyrics Toggle (Vector SVG Microphone) -->
-              <Border Margin="2" Width="26" Height="26" Background="{Binding LiveLyrics.ToggleButtonBg}" CornerRadius="8"
-                      IsVisible="{Binding LiveLyrics.IsWidgetEnabled}">
-                <Button Width="26" Height="26" Click="OnToggleLyricsClicked"
-                        BorderThickness="0" Background="Transparent" Padding="0"
-                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
-                  <Path Width="11" Height="13" Stretch="Uniform"
-                        Data="M 6,1 C 4.6,1 3.5,2.1 3.5,3.5 L 3.5,7.5 C 3.5,8.9 4.6,10 6,10 C 7.4,10 8.5,8.9 8.5,7.5 L 8.5,3.5 C 8.5,2.1 7.4,1 6,1 Z M 2,7.5 C 2,9.7 3.8,11.5 6,11.5 C 8.2,11.5 10,9.7 10,7.5 M 6,11.5 L 6,14 M 4,14 L 8,14"
-                        Stroke="{Binding LiveLyrics.ToggleButtonFg}" StrokeThickness="1.35"
-                        HorizontalAlignment="Center" VerticalAlignment="Center"
-                        IsHitTestVisible="False" />
-                </Button>
-              </Border>
-
-              <!-- Collapse / Minimize Media Strip to Left and Open Normal Tabs -->
-              <Border Margin="2" Width="26" Height="26" Background="#262629" CornerRadius="8">
-                <Button Width="26" Height="26" Click="OnCollapseMediaClicked"
-                        BorderThickness="0" Background="Transparent" Padding="0"
-                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
-                  <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="#8E8E93"
-                             Text="&#xE76B;" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Button>
-              </Border>
-            </StackPanel>
-          </StackPanel>
+            </Grid>
+          </Grid>
 
           <!-- 4B. macOS Dock / Task Switcher (Adaptive Shrinking & Horizontal Touch Scroll with Left/Right Edge Fades) -->
           <Grid VerticalAlignment="Center" HorizontalAlignment="Left"
@@ -382,6 +423,19 @@
                   </LinearGradientBrush>
                 </Border.Background>
               </Border>
+
+              <!-- Dock Slim Top Scrollbar Indicator -->
+              <Grid Height="2" Width="{Binding DockScrollbarTrackWidth}"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4,0,4,0"
+                    IsHitTestVisible="False" IsVisible="{Binding IsScrollModeActive}">
+                <Border Height="2" Background="#485A5A62" CornerRadius="1" />
+                <Border HorizontalAlignment="Left" Height="2" Width="{Binding DockScrollbarThumbWidth}"
+                        Background="#CCE5E5EA" CornerRadius="1">
+                  <Border.RenderTransform>
+                    <TranslateTransform X="{Binding DockScrollbarThumbOffsetX}" />
+                  </Border.RenderTransform>
+                </Border>
+              </Grid>
             </Grid>
           </Grid>
 
@@ -463,7 +517,7 @@
         <StackPanel Grid.Column="1" Name="RightControlsPanel" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,4,0">
 
           <!-- Divider between Left Side (Media/Dock) and Right Controls -->
-          <Border Width="1" Height="18" Background="#38383A" Margin="6,0" VerticalAlignment="Center" />
+          <Border Width="1" Height="18" Background="#38383A" Margin="3,0" VerticalAlignment="Center" />
 
           <!-- SLIDING DRAWER: Smoothly expands from Width=0 to Width=240 px, sliding out to the left -->
           <Border Width="{Binding ExpandedSliderWidth}" Height="26" ClipToBounds="True" Background="#000000" Margin="0,0,3,0"
@@ -657,7 +711,7 @@
           </Border>
 
           <!-- Ask Gemini Combo Button (Short Tap = Clipboard Ticker, Long Press 0.45s = Google Gemini Desktop App) -->
-          <Border Name="AskGeminiButtonBorder" Margin="3,0" Width="34" Height="26" Background="#262629" CornerRadius="8"
+          <Border Name="AskGeminiButtonBorder" Margin="2,0" Width="30" Height="26" Background="#262629" CornerRadius="8"
                   BorderBrush="{Binding AskGemini.ButtonBorderBrush}" BorderThickness="1" VerticalAlignment="Center"
                   IsVisible="{Binding ShowAskGeminiWidget}"
                   PointerPressed="OnAskGeminiPointerPressed" PointerReleased="OnAskGeminiPointerReleased">
@@ -675,23 +729,23 @@
           </Border>
 
           <!-- AGY Live Usage Interactive Capsule (Tap to cycle Compact -> Breakdown -> Session) -->
-          <Border Margin="3,0" Height="26" Background="#262629" CornerRadius="8"
+          <Border Margin="2,0" Height="26" Background="#262629" CornerRadius="8"
                   BorderBrush="#343438" BorderThickness="1" VerticalAlignment="Center"
                   IsVisible="{Binding ShowAgyUsageWidget}">
             <Button Height="26" Click="OnAgyUsageClicked"
-                    BorderThickness="0" Background="Transparent" Padding="8,0"
+                    BorderThickness="0" Background="Transparent" Padding="6,0"
                     HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">
                 <Border Width="7" Height="7" CornerRadius="3.5"
                         Background="{Binding AgyTelemetry.StatusDotBrush}"
                         Opacity="{Binding AgyTelemetry.StatusDotOpacity}"
-                        VerticalAlignment="Center" Margin="0,0,6,0" />
+                        VerticalAlignment="Center" Margin="0,0,5,0" />
                 <TextBlock Text="{Binding AgyTelemetry.PrimaryText}" Foreground="#F2F2F7"
                            FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
                            FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
                             IsVisible="{Binding AgyTelemetry.HasSecondaryText}">
-                  <Border Width="1" Height="10" Background="#3A3A3E" Margin="6,0" VerticalAlignment="Center" />
+                  <Border Width="1" Height="10" Background="#3A3A3E" Margin="5,0" VerticalAlignment="Center" />
                   <TextBlock Text="{Binding AgyTelemetry.SecondaryText}" Foreground="#AEAEB2"
                              FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
                              FontSize="10" FontWeight="Medium" VerticalAlignment="Center" />
@@ -702,28 +756,28 @@
 
           <!-- ALWAYS-VISIBLE CONTROL STRIP BUTTONS (Group: Sliders) -->
           <!-- Brightness Button -->
-          <Border Margin="3,0" Width="36" Height="26" Background="{Binding BrightnessButtonBackground}" CornerRadius="8"
+          <Border Margin="2,0" Width="32" Height="26" Background="{Binding BrightnessButtonBackground}" CornerRadius="8"
                   IsVisible="{Binding IsBrightnessWidgetEnabled}">
-            <Button Width="36" Height="26" Click="OnBrightnessClicked"
+            <Button Width="32" Height="26" Click="OnBrightnessClicked"
                     BorderThickness="0" Background="Transparent" Foreground="{Binding BrightnessButtonForeground}"
                     FontFamily="Segoe MDL2 Assets" FontSize="13" Content="&#xE706;"
                     HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
           </Border>
 
           <!-- Volume Button -->
-          <Border Margin="3,0" Width="36" Height="26" Background="{Binding VolumeButtonBackground}" CornerRadius="8"
+          <Border Margin="2,0" Width="32" Height="26" Background="{Binding VolumeButtonBackground}" CornerRadius="8"
                   IsVisible="{Binding IsVolumeWidgetEnabled}">
-            <Button Width="36" Height="26" Click="OnVolumeClicked"
+            <Button Width="32" Height="26" Click="OnVolumeClicked"
                     BorderThickness="0" Background="Transparent" Foreground="{Binding VolumeButtonForeground}"
                     FontFamily="Segoe MDL2 Assets" FontSize="13" Content="{Binding VolumeButtonGlyph}"
                     HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
           </Border>
 
           <!-- Divider between Sliders and Telemetry -->
-          <Border Width="1" Height="18" Background="#38383A" Margin="5,0" VerticalAlignment="Center" />
+          <Border Width="1" Height="18" Background="#38383A" Margin="3,0" VerticalAlignment="Center" />
 
           <!-- Realtime Telemetry Widget (Clock, Battery, CPU Temp) -->
-          <Border Height="26" Background="#262629" CornerRadius="8" Margin="3,0" Padding="8,0"
+          <Border Height="26" Background="#262629" CornerRadius="8" Margin="2,0" Padding="6,0"
                   VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
               <!-- Current Time with Tap-to-Peek / Cycle Ambient Focus Timer -->
@@ -778,12 +832,12 @@
           </Border>
 
           <!-- Divider between Telemetry and Power -->
-          <Border Width="1" Height="18" Background="#38383A" Margin="5,0" VerticalAlignment="Center" />
+          <Border Width="1" Height="18" Background="#38383A" Margin="3,0" VerticalAlignment="Center" />
 
           <!-- Power / Shutdown Button -->
-          <Border Margin="3,0" Width="36" Height="26" Background="{Binding PowerButtonBackground}" CornerRadius="8"
+          <Border Margin="2,0" Width="32" Height="26" Background="{Binding PowerButtonBackground}" CornerRadius="8"
                   IsVisible="{Binding IsPowerWidgetEnabled}">
-            <Button Width="36" Height="26" Click="OnPowerClicked"
+            <Button Width="32" Height="26" Click="OnPowerClicked"
                     BorderThickness="0" Background="Transparent" Foreground="{Binding PowerButtonForeground}"
                     FontFamily="Segoe MDL2 Assets" FontSize="13" Content="&#xE7E8;"
                     HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
