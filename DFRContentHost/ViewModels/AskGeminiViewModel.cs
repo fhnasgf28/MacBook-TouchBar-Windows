@@ -256,7 +256,7 @@ namespace DFRContentHost.ViewModels
             try
             {
                 _clipboardWriter?.Invoke(_cleanAnswer);
-                CopyButtonText = "\u2713 Tersalin";
+                CopyButtonText = "Tersalin!";
                 CopyButtonBg = BrushCopyDoneBg;
                 CopyButtonFg = BrushCopiedGreen;
                 _copyResetUtc = DateTime.UtcNow.AddSeconds(1.8);
