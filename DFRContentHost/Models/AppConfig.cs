@@ -78,7 +78,8 @@ namespace DFRContentHost.Models
                 new WidgetConfigItem { Id = "Battery", Name = "Уровень батареи", Enabled = true, Order = 6 },
                 new WidgetConfigItem { Id = "CpuTemp", Name = "Температура CPU", Enabled = true, Order = 7 },
                 new WidgetConfigItem { Id = "Power", Name = "Кнопка питания / Меню", Enabled = true, Order = 8 },
-                new WidgetConfigItem { Id = "AmbientBar", Name = "Ambient Progress Bar (2px Focus)", Enabled = true, Order = 9 }
+                new WidgetConfigItem { Id = "AmbientBar", Name = "Ambient Progress Bar (2px Focus)", Enabled = true, Order = 9 },
+                new WidgetConfigItem { Id = "AskGemini", Name = "Ask Gemini (Clipboard Ticker)", Enabled = true, Order = 10 }
             };
             return config;
         }

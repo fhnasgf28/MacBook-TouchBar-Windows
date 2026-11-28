@@ -112,6 +112,30 @@ namespace DFRContentHost
             Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
         }
 
+        private void OnAskGeminiClicked(object sender, RoutedEventArgs e)
+        {
+            ViewModel?.NotifyUserActive();
+            ViewModel?.Companion?.NotifyUserInteracting();
+            ViewModel?.AskGemini?.HandleSparkleButtonTap();
+            Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
+        }
+
+        private void OnAskGeminiCloseClicked(object sender, RoutedEventArgs e)
+        {
+            ViewModel?.NotifyUserActive();
+            ViewModel?.Companion?.NotifyUserInteracting();
+            ViewModel?.AskGemini?.Dismiss();
+            Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
+        }
+
+        private void OnAskGeminiCopyClicked(object sender, RoutedEventArgs e)
+        {
+            ViewModel?.NotifyUserActive();
+            ViewModel?.Companion?.NotifyUserInteracting();
+            ViewModel?.AskGemini?.CopyAnswerToClipboard();
+            Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
+        }
+
         // Power Menu Handlers
         private void OnPowerClicked(object sender, RoutedEventArgs e)
         {

@@ -109,7 +109,8 @@ namespace TouchBarSettings
             { "Widget_Battery", ("Уровень батареи", "Battery Status") },
             { "Widget_CpuTemp", ("Температура CPU", "CPU Temperature") },
             { "Widget_Power", ("Кнопка питания / Меню", "Power Button / Menu") },
-            { "Widget_AmbientBar", ("Полоса фокуса (2px внизу экрана)", "Ambient Progress Bar (2px Focus)") }
+            { "Widget_AmbientBar", ("Полоса фокуса (2px внизу экрана)", "Ambient Progress Bar (2px Focus)") },
+            { "Widget_AskGemini", ("✦ Спросить Gemini (Буфер обмена)", "✦ Ask Gemini (Clipboard Ticker)") }
         };
 
         public static string Get(string key, string lang = "ru")

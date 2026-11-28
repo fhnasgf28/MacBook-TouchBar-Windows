@@ -44,6 +44,7 @@ namespace DFRContentHost
                     ViewModels.TelemetryViewModel.Shutdown();
                     ViewModels.MainViewModel.Instance?.AgyTelemetry?.Dispose();
                     ViewModels.MainViewModel.Instance?.AmbientFocus?.Dispose();
+                    ViewModels.MainViewModel.Instance?.AskGemini?.Dispose();
                 }
                 catch { }
             };

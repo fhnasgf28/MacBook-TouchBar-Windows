@@ -69,12 +69,18 @@ $wmiRes = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Argument
     CurrentDirectory = $RuntimeRoot
 }
 Write-Host "  Win32_Process.Create ReturnValue=$($wmiRes.ReturnValue) LauncherPID=$($wmiRes.ProcessId)"
-Start-Sleep -Seconds 4
 
 Write-Host "=== [5/5] Verifying Live Processes & Crash Log ===" -ForegroundColor Cyan
-$liveDotnets = @(Get-CimInstance Win32_Process -Filter "Name='dotnet.exe'" | Where-Object {
-    $_.CommandLine -and $_.CommandLine.IndexOf($RuntimeRoot, [System.StringComparison]::OrdinalIgnoreCase) -ge 0
-})
+$liveDotnets = @()
+for ($attempt = 0; $attempt -lt 20; $attempt++) {
+    Start-Sleep -Milliseconds 500
+    $liveDotnets = @(Get-CimInstance Win32_Process -Filter "Name='dotnet.exe'" | Where-Object {
+        $_.CommandLine -and $_.CommandLine.IndexOf($RuntimeRoot, [System.StringComparison]::OrdinalIgnoreCase) -ge 0
+    })
+    if ($liveDotnets.Count -ge 2) {
+        break
+    }
+}
 
 foreach ($lp in $liveDotnets) {
     $procObj = Get-Process -Id $lp.ProcessId -ErrorAction SilentlyContinue

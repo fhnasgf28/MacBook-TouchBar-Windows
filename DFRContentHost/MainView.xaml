@@ -350,6 +350,65 @@
               </Border>
             </Grid>
           </Grid>
+
+          <!-- 4C. ASK GEMINI INSTANT CLIPBOARD TICKER (Manual Trigger Only) -->
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left"
+                      IsVisible="{Binding AskGemini.IsTickerVisible}">
+            <!-- Close X Button -->
+            <Border Margin="2,2,4,2" Width="26" Height="26" Background="#262629" CornerRadius="8" VerticalAlignment="Center">
+              <Button Width="26" Height="26" Click="OnAskGeminiCloseClicked"
+                      BorderThickness="0" Background="Transparent" Padding="0"
+                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="#AEAEB2"
+                           Text="&#xE711;" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Button>
+            </Border>
+
+            <!-- Ticker Capsule (Tap Answer to Copy) -->
+            <Border Margin="0,2,4,2" Height="26" Width="{Binding GeminiTickerViewportWidth}"
+                    Background="#1F1D2B" BorderBrush="#4A3B69" BorderThickness="1" CornerRadius="8"
+                    ClipToBounds="True" VerticalAlignment="Center">
+              <Button Height="26" HorizontalAlignment="Stretch" Click="OnAskGeminiCopyClicked"
+                      BorderThickness="0" Background="Transparent" Padding="8,0"
+                      HorizontalContentAlignment="Left" VerticalContentAlignment="Center">
+                <Grid VerticalAlignment="Center" HorizontalAlignment="Stretch" IsHitTestVisible="False">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Grid.Column="0" Text="&#x2726;" FontSize="12" FontWeight="Bold"
+                             Foreground="{Binding AskGemini.SparkleBrush}"
+                             Opacity="{Binding AskGemini.SparkleOpacity}"
+                             VerticalAlignment="Center" Margin="0,0,6,0" />
+                  <Border Grid.Column="1" ClipToBounds="True" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding AskGemini.DisplayText}" Foreground="#F2F2F7"
+                               FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
+                               FontSize="11" FontWeight="Medium" TextWrapping="NoWrap"
+                               VerticalAlignment="Center">
+                      <TextBlock.RenderTransform>
+                        <TranslateTransform X="{Binding AskGemini.MarqueeOffsetX}" />
+                      </TextBlock.RenderTransform>
+                    </TextBlock>
+                  </Border>
+                </Grid>
+              </Button>
+            </Border>
+
+            <!-- Explicit Copy Pill -->
+            <Border Margin="0,2,2,2" Height="26" Background="{Binding AskGemini.CopyButtonBg}"
+                    CornerRadius="8" VerticalAlignment="Center"
+                    IsVisible="{Binding AskGemini.CanCopyAnswer}">
+              <Button Height="26" Click="OnAskGeminiCopyClicked"
+                      BorderThickness="0" Background="Transparent" Padding="8,0"
+                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                <TextBlock Text="{Binding AskGemini.CopyButtonText}"
+                           Foreground="{Binding AskGemini.CopyButtonFg}"
+                           FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
+                           FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"
+                           IsHitTestVisible="False" />
+              </Button>
+            </Border>
+          </StackPanel>
         </Grid>
 
         <!-- RIGHT AREA: Dynamic Sliding Drawer + Control Strip Buttons + Separators + Telemetry -->
@@ -519,6 +578,19 @@
               </Grid>
 
             </Grid>
+          </Border>
+
+          <!-- Ask Gemini Manual Sparkle Button (Reads Clipboard ONLY on Tap) -->
+          <Border Margin="3,0" Width="32" Height="26" Background="#262629" CornerRadius="8"
+                  BorderBrush="#4A3B69" BorderThickness="1" VerticalAlignment="Center"
+                  IsVisible="{Binding ShowAskGeminiWidget}">
+            <Button Width="32" Height="26" Click="OnAskGeminiClicked"
+                    BorderThickness="0" Background="Transparent" Padding="0"
+                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+              <TextBlock Text="&#x2726;" FontSize="13" FontWeight="Bold"
+                         Foreground="#BF5AF2" HorizontalAlignment="Center" VerticalAlignment="Center"
+                         IsHitTestVisible="False" />
+            </Button>
           </Border>
 
           <!-- AGY Live Usage Interactive Capsule (Tap to cycle Compact -> Breakdown -> Session) -->

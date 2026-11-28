@@ -47,7 +47,11 @@ namespace TestLocator
             passed++;
             Console.WriteLine("[PASS] 9. AmbientProgressBarLifecycleAndClockTap");
 
-            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/9)");
+            TestAskGeminiPrivacyClipAndTickerLifecycle();
+            passed++;
+            Console.WriteLine("[PASS] 10. AskGeminiPrivacyClipAndTickerLifecycle");
+
+            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/10)");
             return 0;
         }
 
@@ -201,7 +205,7 @@ namespace TestLocator
         private static void TestWidgetMigrationAndI18n()
         {
             var hostDef = DFRContentHost.Models.AppConfig.CreateDefault();
-            AssertEqual(hostDef.Widgets.Count, 10, "host-default-widgets-count");
+            AssertEqual(hostDef.Widgets.Count, 11, "host-default-widgets-count");
             AssertEqual(hostDef.Widgets[4].Id, "AgyUsage", "host-default-agy-order");
 
             var legacyHost = new DFRContentHost.Models.AppConfig
@@ -219,23 +223,28 @@ namespace TestLocator
                 }
             };
             DFRContentHost.Models.ConfigManager.EnsureWidgetsList(legacyHost);
-            AssertEqual(legacyHost.Widgets.Count, 10, "migrated-host-widgets-count");
+            AssertEqual(legacyHost.Widgets.Count, 11, "migrated-host-widgets-count");
             var hostAgy = legacyHost.Widgets.Find(w => w.Id == "AgyUsage");
             if (hostAgy == null) throw new Exception("AgyUsage missing after host migration");
             var hostAmbient = legacyHost.Widgets.Find(w => w.Id == "AmbientBar");
             if (hostAmbient == null) throw new Exception("AmbientBar missing after host migration");
+            var hostGemini = legacyHost.Widgets.Find(w => w.Id == "AskGemini");
+            if (hostGemini == null) throw new Exception("AskGemini missing after host migration");
             AssertEqual(hostAgy.Enabled, true, "migrated-host-agy-enabled");
             AssertEqual(hostAmbient.Enabled, true, "migrated-host-ambient-enabled");
+            AssertEqual(hostGemini.Enabled, true, "migrated-host-gemini-enabled");
             AssertEqual(hostAgy.Order, 4, "migrated-host-agy-order");
             AssertEqual(legacyHost.Widgets.Find(w => w.Id == "Clock").Order, 5, "migrated-host-clock-shifted");
 
             // Ensure user's disabled preference is preserved on subsequent loads
             hostAgy.Enabled = false;
             hostAmbient.Enabled = false;
+            hostGemini.Enabled = false;
             DFRContentHost.Models.ConfigManager.EnsureWidgetsList(legacyHost);
-            AssertEqual(legacyHost.Widgets.Count, 10, "idempotent-host-widgets-count");
+            AssertEqual(legacyHost.Widgets.Count, 11, "idempotent-host-widgets-count");
             AssertEqual(legacyHost.Widgets.Find(w => w.Id == "AgyUsage").Enabled, false, "preserved-disabled-agy");
             AssertEqual(legacyHost.Widgets.Find(w => w.Id == "AmbientBar").Enabled, false, "preserved-disabled-ambient");
+            AssertEqual(legacyHost.Widgets.Find(w => w.Id == "AskGemini").Enabled, false, "preserved-disabled-gemini");
 
             // TouchBarSettings migration & I18n
             var legacySettings = new TouchBarSettings.Models.AppConfig
@@ -410,6 +419,55 @@ namespace TestLocator
             AssertEqual(ambient.IsBreakGlowActive, false, "break-ended-auto-reset");
             AssertEqual(ambient.HasClockOverride, false, "clock-back-to-normal-after-break");
             AssertEqual(ambient.FillWidth < 20.0, true, "new-cycle-started-near-zero");
+        }
+
+        private static void TestAskGeminiPrivacyClipAndTickerLifecycle()
+        {
+            int clipboardReadCalls = 0;
+            string currentClip = "";
+            string writtenClip = null;
+            int aiCallCount = 0;
+            string lastAiInput = null;
+
+            using var askVm = new DFRContentHost.ViewModels.AskGeminiViewModel(
+                startTimers: false,
+                clipboardReader: () => { clipboardReadCalls++; return currentClip; },
+                clipboardWriter: (txt) => { writtenClip = txt; },
+                aiQueryFunc: (input, ct) =>
+                {
+                    aiCallCount++;
+                    lastAiInput = input;
+                    return System.Threading.Tasks.Task.FromResult("  **Hasil terjemahan:**\nSistem berjalan lancar tanpa kendala.  ");
+                });
+
+            // 1. Privacy guarantee: ZERO clipboard reads before user explicitly taps button!
+            AssertEqual(clipboardReadCalls, 0, "zero-clipboard-reads-before-tap");
+            AssertEqual(askVm.IsTickerVisible, false, "ticker-hidden-initially");
+
+            // 2. Tap with empty clipboard -> reads clipboard once, 0 AI calls, shows empty notice
+            askVm.TriggerFromUserTapAsync().GetAwaiter().GetResult();
+            AssertEqual(clipboardReadCalls, 1, "one-clipboard-read-on-1st-tap");
+            AssertEqual(aiCallCount, 0, "zero-ai-calls-on-empty-clipboard");
+            AssertEqual(askVm.IsTickerVisible, true, "notice-visible-on-empty-clipboard");
+            AssertEqual(askVm.CanCopyAnswer, false, "cannot-copy-empty-notice");
+
+            // Dismiss notice
+            askVm.Dismiss();
+            AssertEqual(askVm.IsTickerVisible, false, "dismissed-cleanly");
+
+            // 3. Tap with 3000-char clipboard -> truncates input to 2500 chars, calls AI once, sanitizes markdown/newlines!
+            currentClip = new string('A', 3000);
+            askVm.TriggerFromUserTapAsync().GetAwaiter().GetResult();
+            AssertEqual(clipboardReadCalls, 2, "second-clipboard-read-only-on-2nd-tap");
+            AssertEqual(aiCallCount, 1, "one-ai-call-on-valid-text");
+            AssertEqual(lastAiInput.Length, 2500, "clipboard-truncated-to-2500-chars");
+            AssertEqual(askVm.IsTickerVisible, true, "answer-ticker-visible");
+            AssertEqual(askVm.CanCopyAnswer, true, "can-copy-valid-answer");
+            AssertEqual(askVm.DisplayText, "Hasil terjemahan: Sistem berjalan lancar tanpa kendala.", "markdown-and-newlines-sanitized");
+
+            // 4. Tap Copy -> writes clean answer to clipboard!
+            askVm.CopyAnswerToClipboard();
+            AssertEqual(writtenClip, "Hasil terjemahan: Sistem berjalan lancar tanpa kendala.", "copied-answer-matches");
         }
     }
 }

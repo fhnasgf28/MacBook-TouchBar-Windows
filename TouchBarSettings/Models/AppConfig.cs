@@ -77,7 +77,8 @@ namespace TouchBarSettings.Models
                 new WidgetConfigItem { Id = "Battery", Name = "Уровень батареи", Enabled = true, Order = 6 },
                 new WidgetConfigItem { Id = "CpuTemp", Name = "Температура CPU", Enabled = true, Order = 7 },
                 new WidgetConfigItem { Id = "Power", Name = "Кнопка питания / Меню", Enabled = true, Order = 8 },
-                new WidgetConfigItem { Id = "AmbientBar", Name = "Ambient Progress Bar (2px Focus)", Enabled = true, Order = 9 }
+                new WidgetConfigItem { Id = "AmbientBar", Name = "Ambient Progress Bar (2px Focus)", Enabled = true, Order = 9 },
+                new WidgetConfigItem { Id = "AskGemini", Name = "Ask Gemini (Clipboard Ticker)", Enabled = true, Order = 10 }
             };
             return config;
         }
@@ -199,6 +200,23 @@ namespace TouchBarSettings.Models
                 {
                     Id = "AmbientBar",
                     Name = "Ambient Progress Bar (2px Focus)",
+                    Enabled = true,
+                    Order = maxOrder
+                });
+            }
+
+            bool hasAskGemini = config.Widgets.Exists(w => string.Equals(w.Id, "AskGemini", StringComparison.OrdinalIgnoreCase));
+            if (!hasAskGemini)
+            {
+                int maxOrder = 0;
+                foreach (var w in config.Widgets)
+                {
+                    if (w.Order >= maxOrder) maxOrder = w.Order + 1;
+                }
+                config.Widgets.Add(new WidgetConfigItem
+                {
+                    Id = "AskGemini",
+                    Name = "Ask Gemini (Clipboard Ticker)",
                     Enabled = true,
                     Order = maxOrder
                 });

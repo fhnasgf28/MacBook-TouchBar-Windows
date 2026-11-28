@@ -38,6 +38,7 @@ namespace DFRContentHost.ViewModels
                 this.RaisePropertyChanged(nameof(IsAnySliderActive));
                 this.RaisePropertyChanged(nameof(IsTelemetryVisible));
                 this.RaisePropertyChanged(nameof(ShowAgyUsageWidget));
+                this.RaisePropertyChanged(nameof(ShowAskGeminiWidget));
                 AgyTelemetry?.SetVisibilityState(IsAgyUsageWidgetEnabled, ShowAgyUsageWidget);
             }
         }
@@ -182,7 +183,7 @@ namespace DFRContentHost.ViewModels
                 this.RaisePropertyChanged(nameof(IsMediaStripVisible));
             }
         }
-        public bool IsMediaStripVisible => IsMediaWidgetEnabled && _mediaStripOpacity > 0.01;
+        public bool IsMediaStripVisible => IsMediaWidgetEnabled && _mediaStripOpacity > 0.01 && !(AskGemini?.IsTickerVisible ?? false);
 
         private double _dockOpacity = 1.0;
         public double DockOpacity
@@ -194,7 +195,7 @@ namespace DFRContentHost.ViewModels
                 this.RaisePropertyChanged(nameof(IsDockVisible));
             }
         }
-        public bool IsDockVisible => IsDockWidgetEnabled && _dockOpacity > 0.01;
+        public bool IsDockVisible => IsDockWidgetEnabled && _dockOpacity > 0.01 && !(AskGemini?.IsTickerVisible ?? false);
 
         private double _mediaStripTranslateX = 0.0;
         public double MediaStripTranslateX
@@ -404,9 +405,25 @@ namespace DFRContentHost.ViewModels
         public TelemetryViewModel Telemetry { get; }
         public AgyTelemetryViewModel AgyTelemetry { get; }
         public AmbientProgressViewModel AmbientFocus { get; }
+        public AskGeminiViewModel AskGemini { get; }
 
         public bool ShowNormalClockText => !(AmbientFocus?.HasClockOverride ?? false);
         public bool ShowAmbientBar => IsNormalModeVisible && (AmbientFocus?.IsBarVisible ?? false);
+
+        private bool _isAskGeminiWidgetEnabled = true;
+        public bool IsAskGeminiWidgetEnabled
+        {
+            get => _isAskGeminiWidgetEnabled;
+            set
+            {
+                this.RaiseAndSetIfChanged(ref _isAskGeminiWidgetEnabled, value);
+                this.RaisePropertyChanged(nameof(ShowAskGeminiWidget));
+                if (!value) AskGemini?.Dismiss();
+            }
+        }
+        public bool ShowAskGeminiWidget => IsAskGeminiWidgetEnabled && _expandedSliderWidth < 30.0;
+
+        public double GeminiTickerViewportWidth => Math.Max(140.0, AvailableDockWidth - (AskGemini != null && AskGemini.CanCopyAnswer ? 92.0 : 34.0));
 
         // Adaptive Dock Tabs & Horizontal Touch Scrolling
         private double _availableDockWidth = 500.0;
@@ -418,6 +435,8 @@ namespace DFRContentHost.ViewModels
                 if (Math.Abs(_availableDockWidth - value) > 1.0)
                 {
                     this.RaiseAndSetIfChanged(ref _availableDockWidth, value);
+                    this.RaisePropertyChanged(nameof(GeminiTickerViewportWidth));
+                    if (AskGemini != null) AskGemini.ViewportWidth = GeminiTickerViewportWidth;
                     RecalculateDockLayout();
                 }
             }
@@ -671,6 +690,9 @@ namespace DFRContentHost.ViewModels
                         case "AmbientBar":
                             if (AmbientFocus != null) AmbientFocus.IsWidgetEnabled = w.Enabled;
                             break;
+                        case "AskGemini":
+                            IsAskGeminiWidgetEnabled = w.Enabled;
+                            break;
                     }
                 }
             }
@@ -714,6 +736,20 @@ namespace DFRContentHost.ViewModels
                     Models.ConfigManager.Instance.Save(cfg);
                 }
             };
+            AskGemini = new AskGeminiViewModel();
+            AskGemini.VisibilityChanged += () =>
+            {
+                this.RaisePropertyChanged(nameof(IsDockVisible));
+                this.RaisePropertyChanged(nameof(IsMediaStripVisible));
+                this.RaisePropertyChanged(nameof(GeminiTickerViewportWidth));
+                AskGemini.ViewportWidth = GeminiTickerViewportWidth;
+            };
+            AskGemini.WhenAnyValue(x => x.CanCopyAnswer)
+                .Subscribe(_ =>
+                {
+                    this.RaisePropertyChanged(nameof(GeminiTickerViewportWidth));
+                    AskGemini.ViewportWidth = GeminiTickerViewportWidth;
+                });
             Telemetry.WhenAnyValue(x => x.IsCpuTempAvailable)
                 .Subscribe(_ => this.RaisePropertyChanged(nameof(ShowCpuTempWidget)));
             Telemetry.WhenAnyValue(x => x.IsBatteryPresent)

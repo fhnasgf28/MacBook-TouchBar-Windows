@@ -144,6 +144,23 @@ namespace DFRContentHost.Models
                     Order = maxOrder
                 });
             }
+
+            bool hasAskGemini = config.Widgets.Exists(w => string.Equals(w.Id, "AskGemini", StringComparison.OrdinalIgnoreCase));
+            if (!hasAskGemini)
+            {
+                int maxOrder = 0;
+                foreach (var w in config.Widgets)
+                {
+                    if (w.Order >= maxOrder) maxOrder = w.Order + 1;
+                }
+                config.Widgets.Add(new WidgetConfigItem
+                {
+                    Id = "AskGemini",
+                    Name = "Ask Gemini (Clipboard Ticker)",
+                    Enabled = true,
+                    Order = maxOrder
+                });
+            }
         }
 
         public void Save(AppConfig config)
