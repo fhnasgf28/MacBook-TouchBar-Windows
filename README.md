@@ -26,11 +26,13 @@ Supports all Touch Bar MacBook Pro models (13", 15", 16" from 2016 through 2020 
    * Ultra-thin `2 px` physical OLED progress line along the bottom lip (`0` button space used), shifting calmly from Green (`0%..65%`) -> Blue (`65%..90%`) -> Amber (`90%..99%`), plus a soft 8-second `Rehat` eye-rest glow at `100%`.
    * Tap the **Clock** once to peek remaining focus minutes (`25m · -18m`), and tap again within 3 seconds to cycle **`25m Focus` -> `60m Focus` -> `Focus Off`**.
    * Spec & plan: `docs/2026-11-28-ambient-progress-bar-plan.md`.
-3. **Touch Bar "`✦` Ask Gemini" Instant Ticker (`AskGemini`):**
-   * 100% manual privacy-first trigger (`Ctrl+C` never triggers background reads; clipboard is read ONLY when tapping `✦` on the Touch Bar).
-   * Summarizes, translates, or explains copied text in one crisp Indonesian sentence via local `Gemini 3.8 Flash (Low)` (`~/.gemini/bin/agy.exe`) and renders a smooth 60 FPS scrolling ticker with 1-tap `Salin` copy.
-   * Spec & plan: `docs/2026-11-28-ask-gemini-ticker-plan.md`.
-4. **One-Command Hot-Swap (`Deploy-CustomTouchBar.ps1`):**
+3. **Touch Bar "Ask Gemini" Combo Button (Short Tap Ticker + Long-Press Desktop App):**
+   * **Short Tap:** 100% manual privacy-first trigger (`Ctrl+C` never runs in background) summarizing/translating clipboard text via local `Gemini 3.8 Flash (Low)` (`~/.gemini/bin/agy.exe`) in a 60 FPS scrolling ticker with 1-tap `Salin` and `App` buttons.
+   * **Long-Press (`0.45s`):** Pops up the official **Google Gemini Desktop Mini-Chat Overlay** (`Alt + Space` / `Gemini.exe`) immediately.
+   * Spec & plan: `docs/2026-11-28-ask-gemini-ticker-plan.md` & `docs/2026-11-28-gemini-combo-and-live-lyrics-plan.md`.
+4. **Live Synced Karaoke Lyrics (`LiveLyrics` for YouTube, YT Music, & Spotify):**
+   * Cleans noisy YouTube video titles automatically, fetches timestamped `.lrc` synced lyrics from LRCLIB with local disk caching (`%LOCALAPPDATA%\MacBookTouchBar\lyrics_cache`), and renders a 2-line 60 FPS slide-up karaoke strip toggleable from the Media Strip vector microphone button.
+5. **One-Command Hot-Swap (`Deploy-CustomTouchBar.ps1`):**
    * Compiles `Release` DLLs, backs up stock `.orig` binaries, hot-swaps `DFRContentHost.dll` & `TouchBarSettings.dll`, and restarts the detached Touch Bar host in ~5 seconds.
 
 ---

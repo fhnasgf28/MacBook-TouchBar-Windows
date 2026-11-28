@@ -4,6 +4,8 @@ using Avalonia.Threading;
 using DFRContentHost.Interop;
 using ReactiveUI;
 using System;
+using System.Diagnostics;
+using System.IO;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -21,11 +23,14 @@ namespace DFRContentHost.ViewModels
         private static readonly IBrush BrushCopyNormalBg = new SolidColorBrush(Color.Parse("#262629"));
         private static readonly IBrush BrushCopyDoneBg = new SolidColorBrush(Color.Parse("#1E3A28"));
         private static readonly IBrush BrushTextNormal = new SolidColorBrush(Color.Parse("#F2F2F7"));
+        private static readonly IBrush BrushButtonBorderNormal = new SolidColorBrush(Color.Parse("#4A3B69"));
+        private static readonly IBrush BrushButtonBorderFlash = new SolidColorBrush(Color.Parse("#4CC2FF"));
 
         private readonly bool _timersEnabled;
         private readonly Func<string> _clipboardReader;
         private readonly Action<string> _clipboardWriter;
         private readonly Func<string, CancellationToken, Task<string>> _aiQueryFunc;
+        private readonly Func<bool> _desktopAppLauncher;
 
         private CancellationTokenSource _activeCts;
         private DispatcherTimer _animTimer;
@@ -103,6 +108,13 @@ namespace DFRContentHost.ViewModels
             private set => this.RaiseAndSetIfChanged(ref _copyButtonFg, value);
         }
 
+        private IBrush _buttonBorderBrush = BrushButtonBorderNormal;
+        public IBrush ButtonBorderBrush
+        {
+            get => _buttonBorderBrush;
+            private set => this.RaiseAndSetIfChanged(ref _buttonBorderBrush, value);
+        }
+
         public double ViewportWidth
         {
             get => _viewportWidth;
@@ -121,12 +133,72 @@ namespace DFRContentHost.ViewModels
             bool startTimers = true,
             Func<string> clipboardReader = null,
             Action<string> clipboardWriter = null,
-            Func<string, CancellationToken, Task<string>> aiQueryFunc = null)
+            Func<string, CancellationToken, Task<string>> aiQueryFunc = null,
+            Func<bool> desktopAppLauncher = null)
         {
             _timersEnabled = startTimers;
             _clipboardReader = clipboardReader ?? Win32ClipboardHelper.GetText;
             _clipboardWriter = clipboardWriter ?? (txt => Win32ClipboardHelper.SetText(txt));
             _aiQueryFunc = aiQueryFunc ?? GeminiCliClient.QueryClipboardTextAsync;
+            _desktopAppLauncher = desktopAppLauncher ?? LaunchGeminiDesktopAppDefault;
+        }
+
+        public void OpenGeminiDesktopApp()
+        {
+            try
+            {
+                _desktopAppLauncher?.Invoke();
+                ButtonBorderBrush = BrushButtonBorderFlash;
+                InvalidateBar();
+
+                if (_timersEnabled)
+                {
+                    Task.Delay(450).ContinueWith(_ =>
+                    {
+                        Dispatcher.UIThread.Post(() =>
+                        {
+                            if (!_disposed)
+                            {
+                                ButtonBorderBrush = BrushButtonBorderNormal;
+                                InvalidateBar();
+                            }
+                        });
+                    });
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        public static bool LaunchGeminiDesktopAppDefault()
+        {
+            try
+            {
+                // If Google Gemini Desktop helper daemon is running, trigger its native Alt+Space Mini-Chat overlay!
+                if (Process.GetProcessesByName("GeminiAppLauncher").Length > 0)
+                {
+                    KeyboardInputHelper.SendAltSpace();
+                    return true;
+                }
+
+                // Fallback: launch official Google Gemini Desktop App directly
+                string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string exePath = Path.Combine(localApp, "Google", "Gemini", "Gemini.exe");
+                if (File.Exists(exePath))
+                {
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = exePath,
+                        UseShellExecute = true
+                    });
+                    return true;
+                }
+            }
+            catch
+            {
+            }
+            return false;
         }
 
         public void HandleSparkleButtonTap()

@@ -76,6 +76,8 @@ namespace DFRContentHost.Interop
 
         private const ushort VK_ESCAPE = 0x1B;
         private const ushort SCANCODE_ESCAPE = 0x01;
+        private const ushort VK_LMENU = 0xA4;
+        private const ushort VK_SPACE = 0x20;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct INPUT
@@ -140,6 +142,44 @@ namespace DFRContentHost.Interop
                 inputs[1].u.ki.dwFlags = KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP;
                 inputs[1].u.ki.time = 0;
                 inputs[1].u.ki.dwExtraInfo = IntPtr.Zero;
+
+                SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT)));
+            }
+            catch { }
+        }
+
+        public static void SendAltSpace()
+        {
+            try
+            {
+                ushort altScan = (ushort)MapVirtualKey(VK_LMENU, 0);
+                ushort spaceScan = (ushort)MapVirtualKey(VK_SPACE, 0);
+
+                INPUT[] inputs = new INPUT[4];
+
+                // 1. Left Alt Down
+                inputs[0].type = INPUT_KEYBOARD;
+                inputs[0].u.ki.wVk = VK_LMENU;
+                inputs[0].u.ki.wScan = altScan;
+                inputs[0].u.ki.dwFlags = 0;
+
+                // 2. Space Down
+                inputs[1].type = INPUT_KEYBOARD;
+                inputs[1].u.ki.wVk = VK_SPACE;
+                inputs[1].u.ki.wScan = spaceScan;
+                inputs[1].u.ki.dwFlags = 0;
+
+                // 3. Space Up
+                inputs[2].type = INPUT_KEYBOARD;
+                inputs[2].u.ki.wVk = VK_SPACE;
+                inputs[2].u.ki.wScan = spaceScan;
+                inputs[2].u.ki.dwFlags = KEYEVENTF_KEYUP;
+
+                // 4. Left Alt Up
+                inputs[3].type = INPUT_KEYBOARD;
+                inputs[3].u.ki.wVk = VK_LMENU;
+                inputs[3].u.ki.wScan = altScan;
+                inputs[3].u.ki.dwFlags = KEYEVENTF_KEYUP;
 
                 SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT)));
             }

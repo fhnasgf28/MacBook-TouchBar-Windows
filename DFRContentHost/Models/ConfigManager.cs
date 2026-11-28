@@ -161,6 +161,23 @@ namespace DFRContentHost.Models
                     Order = maxOrder
                 });
             }
+
+            bool hasLyrics = config.Widgets.Exists(w => string.Equals(w.Id, "LiveLyrics", StringComparison.OrdinalIgnoreCase));
+            if (!hasLyrics)
+            {
+                int maxOrder = 0;
+                foreach (var w in config.Widgets)
+                {
+                    if (w.Order >= maxOrder) maxOrder = w.Order + 1;
+                }
+                config.Widgets.Add(new WidgetConfigItem
+                {
+                    Id = "LiveLyrics",
+                    Name = "Live Karaoke Lyrics (YT / Spotify)",
+                    Enabled = true,
+                    Order = maxOrder
+                });
+            }
         }
 
         public void Save(AppConfig config)

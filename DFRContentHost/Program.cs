@@ -45,6 +45,7 @@ namespace DFRContentHost
                     ViewModels.MainViewModel.Instance?.AgyTelemetry?.Dispose();
                     ViewModels.MainViewModel.Instance?.AmbientFocus?.Dispose();
                     ViewModels.MainViewModel.Instance?.AskGemini?.Dispose();
+                    ViewModels.MainViewModel.Instance?.LiveLyrics?.Dispose();
                 }
                 catch { }
             };

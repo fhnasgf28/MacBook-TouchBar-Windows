@@ -112,11 +112,74 @@ namespace DFRContentHost
             Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
         }
 
-        private void OnAskGeminiClicked(object sender, RoutedEventArgs e)
+        private Avalonia.Threading.DispatcherTimer _geminiLongPressTimer;
+        private bool _isGeminiPointerDown = false;
+        private bool _geminiLongPressFired = false;
+
+        private void OnAskGeminiPointerPressed(object sender, PointerPressedEventArgs e)
         {
             ViewModel?.NotifyUserActive();
             ViewModel?.Companion?.NotifyUserInteracting();
-            ViewModel?.AskGemini?.HandleSparkleButtonTap();
+            if (sender is Border border)
+            {
+                e.Device.Capture(border);
+            }
+
+            _isGeminiPointerDown = true;
+            _geminiLongPressFired = false;
+
+            if (_geminiLongPressTimer == null)
+            {
+                _geminiLongPressTimer = new Avalonia.Threading.DispatcherTimer
+                {
+                    Interval = TimeSpan.FromMilliseconds(450)
+                };
+                _geminiLongPressTimer.Tick += (s, args) =>
+                {
+                    _geminiLongPressTimer.Stop();
+                    if (_isGeminiPointerDown && !_geminiLongPressFired)
+                    {
+                        _geminiLongPressFired = true;
+                        ViewModel?.AskGemini?.OpenGeminiDesktopApp();
+                        Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
+                    }
+                };
+            }
+
+            _geminiLongPressTimer.Stop();
+            _geminiLongPressTimer.Start();
+            e.Handled = true;
+        }
+
+        private void OnAskGeminiPointerReleased(object sender, PointerReleasedEventArgs e)
+        {
+            _geminiLongPressTimer?.Stop();
+            bool shouldShortTap = _isGeminiPointerDown && !_geminiLongPressFired;
+            _isGeminiPointerDown = false;
+            _geminiLongPressFired = false;
+            e.Device.Capture(null);
+
+            if (shouldShortTap)
+            {
+                ViewModel?.AskGemini?.HandleSparkleButtonTap();
+                Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
+            }
+            e.Handled = true;
+        }
+
+        private void OnOpenGeminiAppClicked(object sender, RoutedEventArgs e)
+        {
+            ViewModel?.NotifyUserActive();
+            ViewModel?.Companion?.NotifyUserInteracting();
+            ViewModel?.AskGemini?.OpenGeminiDesktopApp();
+            Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
+        }
+
+        private void OnToggleLyricsClicked(object sender, RoutedEventArgs e)
+        {
+            ViewModel?.NotifyUserActive();
+            ViewModel?.Companion?.NotifyUserInteracting();
+            ViewModel?.LiveLyrics?.ToggleLyricsMode();
             Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
         }
 

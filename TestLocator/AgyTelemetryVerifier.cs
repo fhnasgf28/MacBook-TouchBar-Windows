@@ -51,7 +51,15 @@ namespace TestLocator
             passed++;
             Console.WriteLine("[PASS] 10. AskGeminiPrivacyClipAndTickerLifecycle");
 
-            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/10)");
+            TestSyncedLyricsCleaningParsingAndLookup();
+            passed++;
+            Console.WriteLine("[PASS] 11. SyncedLyricsCleaningParsingAndLookup");
+
+            TestGeminiLongPressAndLiveLyricsViewModel();
+            passed++;
+            Console.WriteLine("[PASS] 12. GeminiLongPressAndLiveLyricsViewModel");
+
+            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/12)");
             return 0;
         }
 
@@ -205,7 +213,7 @@ namespace TestLocator
         private static void TestWidgetMigrationAndI18n()
         {
             var hostDef = DFRContentHost.Models.AppConfig.CreateDefault();
-            AssertEqual(hostDef.Widgets.Count, 11, "host-default-widgets-count");
+            AssertEqual(hostDef.Widgets.Count, 12, "host-default-widgets-count");
             AssertEqual(hostDef.Widgets[4].Id, "AgyUsage", "host-default-agy-order");
 
             var legacyHost = new DFRContentHost.Models.AppConfig
@@ -223,16 +231,19 @@ namespace TestLocator
                 }
             };
             DFRContentHost.Models.ConfigManager.EnsureWidgetsList(legacyHost);
-            AssertEqual(legacyHost.Widgets.Count, 11, "migrated-host-widgets-count");
+            AssertEqual(legacyHost.Widgets.Count, 12, "migrated-host-widgets-count");
             var hostAgy = legacyHost.Widgets.Find(w => w.Id == "AgyUsage");
             if (hostAgy == null) throw new Exception("AgyUsage missing after host migration");
             var hostAmbient = legacyHost.Widgets.Find(w => w.Id == "AmbientBar");
             if (hostAmbient == null) throw new Exception("AmbientBar missing after host migration");
             var hostGemini = legacyHost.Widgets.Find(w => w.Id == "AskGemini");
             if (hostGemini == null) throw new Exception("AskGemini missing after host migration");
+            var hostLyrics = legacyHost.Widgets.Find(w => w.Id == "LiveLyrics");
+            if (hostLyrics == null) throw new Exception("LiveLyrics missing after host migration");
             AssertEqual(hostAgy.Enabled, true, "migrated-host-agy-enabled");
             AssertEqual(hostAmbient.Enabled, true, "migrated-host-ambient-enabled");
             AssertEqual(hostGemini.Enabled, true, "migrated-host-gemini-enabled");
+            AssertEqual(hostLyrics.Enabled, true, "migrated-host-lyrics-enabled");
             AssertEqual(hostAgy.Order, 4, "migrated-host-agy-order");
             AssertEqual(legacyHost.Widgets.Find(w => w.Id == "Clock").Order, 5, "migrated-host-clock-shifted");
 
@@ -240,11 +251,13 @@ namespace TestLocator
             hostAgy.Enabled = false;
             hostAmbient.Enabled = false;
             hostGemini.Enabled = false;
+            hostLyrics.Enabled = false;
             DFRContentHost.Models.ConfigManager.EnsureWidgetsList(legacyHost);
-            AssertEqual(legacyHost.Widgets.Count, 11, "idempotent-host-widgets-count");
+            AssertEqual(legacyHost.Widgets.Count, 12, "idempotent-host-widgets-count");
             AssertEqual(legacyHost.Widgets.Find(w => w.Id == "AgyUsage").Enabled, false, "preserved-disabled-agy");
             AssertEqual(legacyHost.Widgets.Find(w => w.Id == "AmbientBar").Enabled, false, "preserved-disabled-ambient");
             AssertEqual(legacyHost.Widgets.Find(w => w.Id == "AskGemini").Enabled, false, "preserved-disabled-gemini");
+            AssertEqual(legacyHost.Widgets.Find(w => w.Id == "LiveLyrics").Enabled, false, "preserved-disabled-lyrics");
 
             // TouchBarSettings migration & I18n
             var legacySettings = new TouchBarSettings.Models.AppConfig
@@ -468,6 +481,76 @@ namespace TestLocator
             // 4. Tap Copy -> writes clean answer to clipboard!
             askVm.CopyAnswerToClipboard();
             AssertEqual(writtenClip, "Hasil terjemahan: Sistem berjalan lancar tanpa kendala.", "copied-answer-matches");
+        }
+
+        private static void TestSyncedLyricsCleaningParsingAndLookup()
+        {
+            // 1. Clean YouTube "Artist - Title (Official Music Video) [Lyrics]"
+            var yt = SyncedLyricsService.CleanTrackQuery("NIKI - lowkey (Official Music Video) [Lyrics] | 4K", "88rising");
+            AssertEqual(yt.Artist, "NIKI", "yt-split-artist");
+            AssertEqual(yt.Track, "lowkey", "yt-cleaned-track");
+
+            // 2. Clean Spotify / YT Music "Artist - Topic"
+            var sp = SyncedLyricsService.CleanTrackQuery("Hati-Hati di Jalan (Official Audio)", "Tulus - Topic");
+            AssertEqual(sp.Artist, "Tulus", "topic-stripped-artist");
+            AssertEqual(sp.Track, "Hati-Hati di Jalan", "audio-tag-stripped-track");
+
+            // 3. Parse multi-timestamp LRC and binary-search active line
+            string lrc =
+                "[00:07.97] Wonder what I'll do\n" +
+                "[00:10.18][00:25.50] Repeated chorus line\n" +
+                "[00:14.63] Wanna take this downtown?\n";
+            var lines = SyncedLyricsService.ParseLrc(lrc);
+            AssertEqual(lines.Count, 4, "multi-timestamp-lrc-expanded-count");
+            AssertEqual(lines[0].Text, "Wonder what I'll do", "lrc-line-0");
+            AssertEqual(lines[1].Text, "Repeated chorus line", "lrc-line-1");
+            AssertEqual(lines[2].Text, "Wanna take this downtown?", "lrc-line-2");
+            AssertEqual(lines[3].Text, "Repeated chorus line", "lrc-line-3-sorted-at-25s");
+
+            AssertEqual(SyncedLyricsService.FindActiveLineIndex(lines, TimeSpan.FromSeconds(5.0)), -1, "before-first-lyric");
+            AssertEqual(SyncedLyricsService.FindActiveLineIndex(lines, TimeSpan.FromSeconds(8.0)), 0, "at-line-0");
+            AssertEqual(SyncedLyricsService.FindActiveLineIndex(lines, TimeSpan.FromSeconds(10.10)), 1, "visual-lead-150ms-hits-line-1");
+            AssertEqual(SyncedLyricsService.FindActiveLineIndex(lines, TimeSpan.FromSeconds(26.0)), 3, "at-repeated-chorus");
+        }
+
+        private static void TestGeminiLongPressAndLiveLyricsViewModel()
+        {
+            int appLaunchCount = 0;
+            int clipReads = 0;
+            using var askVm = new DFRContentHost.ViewModels.AskGeminiViewModel(
+                startTimers: false,
+                clipboardReader: () => { clipReads++; return "hello"; },
+                clipboardWriter: _ => { },
+                aiQueryFunc: (txt, ct) => System.Threading.Tasks.Task.FromResult("halo"),
+                desktopAppLauncher: () => { appLaunchCount++; return true; });
+
+            // Long-press launches Google Gemini Desktop App WITHOUT reading clipboard!
+            askVm.OpenGeminiDesktopApp();
+            AssertEqual(appLaunchCount, 1, "desktop-app-launched-once");
+            AssertEqual(clipReads, 0, "long-press-never-reads-clipboard");
+
+            // LiveLyricsViewModel synced progression & toggle
+            var sampleLines = SyncedLyricsService.ParseLrc(
+                "[00:05.00] First lyric line\n" +
+                "[00:10.00] Second lyric line\n" +
+                "[00:15.00] Third lyric line\n");
+            using var lyricsVm = new DFRContentHost.ViewModels.LiveLyricsViewModel(
+                startTimers: false,
+                lyricsFetcher: (t, a, d, ct) => System.Threading.Tasks.Task.FromResult(
+                    new SyncedLyricsResult(sampleLines, string.Empty, true)));
+
+            AssertEqual(lyricsVm.IsLyricsModeActive, false, "lyrics-mode-off-initially");
+            lyricsVm.ToggleLyricsMode();
+            AssertEqual(lyricsVm.IsLyricsModeActive, true, "lyrics-mode-on-after-toggle");
+
+            lyricsVm.LoadTrackForTestAsync("lowkey", "NIKI", TimeSpan.FromSeconds(172)).GetAwaiter().GetResult();
+            lyricsVm.UpdatePosition(TimeSpan.FromSeconds(6.0));
+            AssertEqual(lyricsVm.CurrentLyricText, "First lyric line", "lyric-at-6s");
+            AssertEqual(lyricsVm.NextLyricText, "Second lyric line", "next-lyric-at-6s");
+
+            lyricsVm.UpdatePosition(TimeSpan.FromSeconds(11.0));
+            AssertEqual(lyricsVm.CurrentLyricText, "Second lyric line", "lyric-at-11s");
+            AssertEqual(lyricsVm.NextLyricText, "Third lyric line", "next-lyric-at-11s");
         }
     }
 }

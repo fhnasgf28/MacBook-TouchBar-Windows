@@ -58,6 +58,7 @@ namespace TouchBarSettings.Models
         public List<WidgetConfigItem> Widgets { get; set; } = new List<WidgetConfigItem>();
         public string CpuTempSource { get; set; } = "Auto"; // "Auto", "WMFOnly", "Disabled"
         public string AmbientBarPreset { get; set; } = "25m"; // "25m", "60m", "Off"
+        public bool LyricsModeEnabled { get; set; } = false;
 
         public bool OverlayTouchIdPrompt { get; set; } = true;
         public bool OverlayUacDialogs { get; set; } = true;
@@ -78,7 +79,8 @@ namespace TouchBarSettings.Models
                 new WidgetConfigItem { Id = "CpuTemp", Name = "Температура CPU", Enabled = true, Order = 7 },
                 new WidgetConfigItem { Id = "Power", Name = "Кнопка питания / Меню", Enabled = true, Order = 8 },
                 new WidgetConfigItem { Id = "AmbientBar", Name = "Ambient Progress Bar (2px Focus)", Enabled = true, Order = 9 },
-                new WidgetConfigItem { Id = "AskGemini", Name = "Ask Gemini (Clipboard Ticker)", Enabled = true, Order = 10 }
+                new WidgetConfigItem { Id = "AskGemini", Name = "Ask Gemini (Clipboard Ticker)", Enabled = true, Order = 10 },
+                new WidgetConfigItem { Id = "LiveLyrics", Name = "Live Karaoke Lyrics (YT / Spotify)", Enabled = true, Order = 11 }
             };
             return config;
         }
@@ -217,6 +219,23 @@ namespace TouchBarSettings.Models
                 {
                     Id = "AskGemini",
                     Name = "Ask Gemini (Clipboard Ticker)",
+                    Enabled = true,
+                    Order = maxOrder
+                });
+            }
+
+            bool hasLyrics = config.Widgets.Exists(w => string.Equals(w.Id, "LiveLyrics", StringComparison.OrdinalIgnoreCase));
+            if (!hasLyrics)
+            {
+                int maxOrder = 0;
+                foreach (var w in config.Widgets)
+                {
+                    if (w.Order >= maxOrder) maxOrder = w.Order + 1;
+                }
+                config.Widgets.Add(new WidgetConfigItem
+                {
+                    Id = "LiveLyrics",
+                    Name = "Live Karaoke Lyrics (YT / Spotify)",
                     Enabled = true,
                     Order = maxOrder
                 });

@@ -406,6 +406,7 @@ namespace DFRContentHost.ViewModels
         public AgyTelemetryViewModel AgyTelemetry { get; }
         public AmbientProgressViewModel AmbientFocus { get; }
         public AskGeminiViewModel AskGemini { get; }
+        public LiveLyricsViewModel LiveLyrics { get; }
 
         public bool ShowNormalClockText => !(AmbientFocus?.HasClockOverride ?? false);
         public bool ShowAmbientBar => IsNormalModeVisible && (AmbientFocus?.IsBarVisible ?? false);
@@ -423,7 +424,7 @@ namespace DFRContentHost.ViewModels
         }
         public bool ShowAskGeminiWidget => IsAskGeminiWidgetEnabled && _expandedSliderWidth < 30.0;
 
-        public double GeminiTickerViewportWidth => Math.Max(140.0, AvailableDockWidth - (AskGemini != null && AskGemini.CanCopyAnswer ? 92.0 : 34.0));
+        public double GeminiTickerViewportWidth => Math.Max(140.0, AvailableDockWidth - (AskGemini != null && AskGemini.CanCopyAnswer ? 136.0 : 78.0));
 
         // Adaptive Dock Tabs & Horizontal Touch Scrolling
         private double _availableDockWidth = 500.0;
@@ -693,11 +694,15 @@ namespace DFRContentHost.ViewModels
                         case "AskGemini":
                             IsAskGeminiWidgetEnabled = w.Enabled;
                             break;
+                        case "LiveLyrics":
+                            if (LiveLyrics != null) LiveLyrics.IsWidgetEnabled = w.Enabled;
+                            break;
                     }
                 }
             }
 
             AmbientFocus?.ApplyConfiguredPreset(config.AmbientBarPreset);
+            LiveLyrics?.ApplyConfiguredMode(config.LyricsModeEnabled);
             this.RaisePropertyChanged(nameof(ShowAmbientBar));
 
             AgyTelemetry?.SetVisibilityState(IsAgyUsageWidgetEnabled, ShowAgyUsageWidget);
@@ -750,6 +755,20 @@ namespace DFRContentHost.ViewModels
                     this.RaisePropertyChanged(nameof(GeminiTickerViewportWidth));
                     AskGemini.ViewportWidth = GeminiTickerViewportWidth;
                 });
+            LiveLyrics = new LiveLyricsViewModel();
+            LiveLyrics.LyricsModeChangedByUser += enabled =>
+            {
+                var cfg = Models.ConfigManager.Instance.Current;
+                if (cfg != null)
+                {
+                    cfg.LyricsModeEnabled = enabled;
+                    Models.ConfigManager.Instance.Save(cfg);
+                }
+            };
+            SmtcViewModel.WhenAnyValue(x => x.MediaTitle, x => x.MediaArtist, x => x.Duration)
+                .Subscribe(t => LiveLyrics.OnTrackChanged(t.Item1, t.Item2, t.Item3));
+            SmtcViewModel.WhenAnyValue(x => x.Position)
+                .Subscribe(pos => LiveLyrics.UpdatePosition(pos));
             Telemetry.WhenAnyValue(x => x.IsCpuTempAvailable)
                 .Subscribe(_ => this.RaisePropertyChanged(nameof(ShowCpuTempWidget)));
             Telemetry.WhenAnyValue(x => x.IsBatteryPresent)

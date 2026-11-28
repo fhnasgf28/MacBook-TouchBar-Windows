@@ -110,7 +110,8 @@ namespace TouchBarSettings
             { "Widget_CpuTemp", ("Температура CPU", "CPU Temperature") },
             { "Widget_Power", ("Кнопка питания / Меню", "Power Button / Menu") },
             { "Widget_AmbientBar", ("Полоса фокуса (2px внизу экрана)", "Ambient Progress Bar (2px Focus)") },
-            { "Widget_AskGemini", ("Спросить Gemini (Буфер обмена)", "Ask Gemini (Clipboard Ticker)") }
+            { "Widget_AskGemini", ("Спросить Gemini (Буфер обмена)", "Ask Gemini (Clipboard Ticker)") },
+            { "Widget_LiveLyrics", ("Караоке-тексты песен (YT / Spotify)", "Live Karaoke Lyrics (YT / Spotify)") }
         };
 
         public static string Get(string key, string lang = "ru")

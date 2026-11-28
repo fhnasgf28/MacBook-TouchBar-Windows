@@ -134,9 +134,10 @@
               <Image Source="{Binding SmtcViewModel.MediaThumbnail}" Width="26" Height="26" />
             </Border>
 
-            <!-- Media Title & Artist (Smooth Track Change Crossfade & Continuous Seamless Marquee) -->
+            <!-- Media Title & Artist (Hidden when Karaoke Lyrics Mode is active) -->
             <Border Width="105" Height="26" VerticalAlignment="Center" Margin="2,0,2,0" ClipToBounds="True"
-                    Opacity="{Binding SmtcViewModel.TrackOpacity}">
+                    Opacity="{Binding SmtcViewModel.TrackOpacity}"
+                    IsVisible="{Binding LiveLyrics.ShowStandardScrubber}">
               <Canvas Width="105" Height="26" ClipToBounds="True">
                 <!-- StackPanel 1: Main Stream -->
                 <StackPanel Canvas.Left="{Binding SmtcViewModel.TitleScrollOffsetCombined}" Canvas.Top="0"
@@ -167,8 +168,9 @@
               </Canvas>
             </Border>
 
-            <!-- Interactive Scrubber & Timeline -->
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="1,0">
+            <!-- Interactive Scrubber & Timeline (Hidden when Karaoke Lyrics Mode is active) -->
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="1,0"
+                        IsVisible="{Binding LiveLyrics.ShowStandardScrubber}">
               <!-- Current Time -->
               <TextBlock Foreground="#AEAEB2" FontSize="10" FontWeight="Medium" VerticalAlignment="Center"
                          FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
@@ -193,6 +195,24 @@
                          FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
                          Width="30" TextAlignment="Left" Text="{Binding SmtcViewModel.DurationText}" />
             </StackPanel>
+
+            <!-- LIVE SYNCED KARAOKE LYRICS STRIP (YouTube / YT Music / Spotify) -->
+            <Border Width="292" Height="26" Margin="2,0" Padding="8,0" Background="#1C1C20"
+                    BorderBrush="#342630" BorderThickness="1" CornerRadius="8" ClipToBounds="True"
+                    VerticalAlignment="Center" IsVisible="{Binding LiveLyrics.ShowLyricsStrip}">
+              <StackPanel Orientation="Vertical" VerticalAlignment="Center"
+                          Opacity="{Binding LiveLyrics.LyricOpacity}">
+                <StackPanel.RenderTransform>
+                  <TranslateTransform Y="{Binding LiveLyrics.LyricTranslateY}" />
+                </StackPanel.RenderTransform>
+                <TextBlock Text="{Binding LiveLyrics.CurrentLyricText}" Foreground="#FFFFFF"
+                           FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
+                           FontSize="10.5" FontWeight="SemiBold" TextWrapping="NoWrap" />
+                <TextBlock Text="{Binding LiveLyrics.NextLyricText}" Foreground="#8E8E93"
+                           FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
+                           FontSize="8.5" FontWeight="Regular" TextWrapping="NoWrap" />
+              </StackPanel>
+            </Border>
 
             <!-- Playback Controls -->
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="2,0">
@@ -219,6 +239,20 @@
                         BorderThickness="0" Background="Transparent" Foreground="#F2F2F7"
                         FontFamily="Segoe MDL2 Assets" FontSize="11" Content="&#xE101;"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+              </Border>
+
+              <!-- Live Synced Karaoke Lyrics Toggle (Vector SVG Microphone) -->
+              <Border Margin="2" Width="26" Height="26" Background="{Binding LiveLyrics.ToggleButtonBg}" CornerRadius="8"
+                      IsVisible="{Binding LiveLyrics.IsWidgetEnabled}">
+                <Button Width="26" Height="26" Click="OnToggleLyricsClicked"
+                        BorderThickness="0" Background="Transparent" Padding="0"
+                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                  <Path Width="11" Height="13" Stretch="Uniform"
+                        Data="M 6,1 C 4.6,1 3.5,2.1 3.5,3.5 L 3.5,7.5 C 3.5,8.9 4.6,10 6,10 C 7.4,10 8.5,8.9 8.5,7.5 L 8.5,3.5 C 8.5,2.1 7.4,1 6,1 Z M 2,7.5 C 2,9.7 3.8,11.5 6,11.5 C 8.2,11.5 10,9.7 10,7.5 M 6,11.5 L 6,14 M 4,14 L 8,14"
+                        Stroke="{Binding LiveLyrics.ToggleButtonFg}" StrokeThickness="1.35"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        IsHitTestVisible="False" />
+                </Button>
               </Border>
 
               <!-- Collapse / Minimize Media Strip to Left and Open Normal Tabs -->
@@ -396,7 +430,7 @@
             </Border>
 
             <!-- Explicit Copy Pill -->
-            <Border Margin="0,2,2,2" Height="26" Background="{Binding AskGemini.CopyButtonBg}"
+            <Border Margin="0,2,4,2" Height="26" Background="{Binding AskGemini.CopyButtonBg}"
                     CornerRadius="8" VerticalAlignment="Center"
                     IsVisible="{Binding AskGemini.CanCopyAnswer}">
               <Button Height="26" Click="OnAskGeminiCopyClicked"
@@ -404,6 +438,19 @@
                       HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
                 <TextBlock Text="{Binding AskGemini.CopyButtonText}"
                            Foreground="{Binding AskGemini.CopyButtonFg}"
+                           FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
+                           FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"
+                           IsHitTestVisible="False" />
+              </Button>
+            </Border>
+
+            <!-- Open Full Google Gemini Desktop App Button -->
+            <Border Margin="0,2,2,2" Width="36" Height="26" Background="#262629"
+                    BorderBrush="#3A3A3E" BorderThickness="1" CornerRadius="8" VerticalAlignment="Center">
+              <Button Width="36" Height="26" Click="OnOpenGeminiAppClicked"
+                      BorderThickness="0" Background="Transparent" Padding="0"
+                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                <TextBlock Text="App" Foreground="#4CC2FF"
                            FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
                            FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"
                            IsHitTestVisible="False" />
@@ -581,25 +628,22 @@
             </Grid>
           </Border>
 
-          <!-- Ask Gemini Manual Sparkle Button (Reads Clipboard ONLY on Tap) -->
-          <Border Margin="3,0" Width="34" Height="26" Background="#262629" CornerRadius="8"
-                  BorderBrush="#4A3B69" BorderThickness="1" VerticalAlignment="Center"
-                  IsVisible="{Binding ShowAskGeminiWidget}">
-            <Button Width="34" Height="26" Click="OnAskGeminiClicked"
-                    BorderThickness="0" Background="Transparent" Padding="0"
-                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
-              <Path Width="14" Height="14" Stretch="Uniform"
-                    Data="M 7,0 C 7.3,4.2 9.8,6.7 14,7 C 9.8,7.3 7.3,9.8 7,14 C 6.7,9.8 4.2,7.3 0,7 C 4.2,6.7 6.7,4.2 7,0 Z"
-                    HorizontalAlignment="Center" VerticalAlignment="Center"
-                    IsHitTestVisible="False">
-                <Path.Fill>
-                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                    <GradientStop Color="#4CC2FF" Offset="0.0" />
-                    <GradientStop Color="#BF5AF2" Offset="1.0" />
-                  </LinearGradientBrush>
-                </Path.Fill>
-              </Path>
-            </Button>
+          <!-- Ask Gemini Combo Button (Short Tap = Clipboard Ticker, Long Press 0.45s = Google Gemini Desktop App) -->
+          <Border Name="AskGeminiButtonBorder" Margin="3,0" Width="34" Height="26" Background="#262629" CornerRadius="8"
+                  BorderBrush="{Binding AskGemini.ButtonBorderBrush}" BorderThickness="1" VerticalAlignment="Center"
+                  IsVisible="{Binding ShowAskGeminiWidget}"
+                  PointerPressed="OnAskGeminiPointerPressed" PointerReleased="OnAskGeminiPointerReleased">
+            <Path Width="14" Height="14" Stretch="Uniform"
+                  Data="M 7,0 C 7.3,4.2 9.8,6.7 14,7 C 9.8,7.3 7.3,9.8 7,14 C 6.7,9.8 4.2,7.3 0,7 C 4.2,6.7 6.7,4.2 7,0 Z"
+                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                  IsHitTestVisible="False">
+              <Path.Fill>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                  <GradientStop Color="#4CC2FF" Offset="0.0" />
+                  <GradientStop Color="#BF5AF2" Offset="1.0" />
+                </LinearGradientBrush>
+              </Path.Fill>
+            </Path>
           </Border>
 
           <!-- AGY Live Usage Interactive Capsule (Tap to cycle Compact -> Breakdown -> Session) -->
