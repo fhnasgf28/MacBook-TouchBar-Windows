@@ -71,6 +71,7 @@ namespace DFRContentHost.Interop
     public static class KeyboardInputHelper
     {
         private const uint INPUT_KEYBOARD = 1;
+        private const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
         private const uint KEYEVENTF_KEYUP = 0x0002;
         private const uint KEYEVENTF_SCANCODE = 0x0008;
 
@@ -78,6 +79,10 @@ namespace DFRContentHost.Interop
         private const ushort SCANCODE_ESCAPE = 0x01;
         private const ushort VK_LMENU = 0xA4;
         private const ushort VK_SPACE = 0x20;
+        private const ushort VK_LWIN = 0x5B;
+        private const ushort VK_LSHIFT = 0xA0;
+        private const ushort VK_S = 0x53;
+        private const ushort VK_SNAPSHOT = 0x2C;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct INPUT
@@ -180,6 +185,83 @@ namespace DFRContentHost.Interop
                 inputs[3].u.ki.wVk = VK_LMENU;
                 inputs[3].u.ki.wScan = altScan;
                 inputs[3].u.ki.dwFlags = KEYEVENTF_KEYUP;
+
+                SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT)));
+            }
+            catch { }
+        }
+
+        public static void SendWinShiftS()
+        {
+            try
+            {
+                ushort winScan = (ushort)MapVirtualKey(VK_LWIN, 0);
+                ushort shiftScan = (ushort)MapVirtualKey(VK_LSHIFT, 0);
+                ushort sScan = (ushort)MapVirtualKey(VK_S, 0);
+
+                INPUT[] inputs = new INPUT[6];
+                inputs[0].type = INPUT_KEYBOARD;
+                inputs[0].u.ki.wVk = VK_LWIN;
+                inputs[0].u.ki.wScan = winScan;
+                inputs[0].u.ki.dwFlags = KEYEVENTF_EXTENDEDKEY;
+
+                inputs[1].type = INPUT_KEYBOARD;
+                inputs[1].u.ki.wVk = VK_LSHIFT;
+                inputs[1].u.ki.wScan = shiftScan;
+                inputs[1].u.ki.dwFlags = 0;
+
+                inputs[2].type = INPUT_KEYBOARD;
+                inputs[2].u.ki.wVk = VK_S;
+                inputs[2].u.ki.wScan = sScan;
+                inputs[2].u.ki.dwFlags = 0;
+
+                inputs[3].type = INPUT_KEYBOARD;
+                inputs[3].u.ki.wVk = VK_S;
+                inputs[3].u.ki.wScan = sScan;
+                inputs[3].u.ki.dwFlags = KEYEVENTF_KEYUP;
+
+                inputs[4].type = INPUT_KEYBOARD;
+                inputs[4].u.ki.wVk = VK_LSHIFT;
+                inputs[4].u.ki.wScan = shiftScan;
+                inputs[4].u.ki.dwFlags = KEYEVENTF_KEYUP;
+
+                inputs[5].type = INPUT_KEYBOARD;
+                inputs[5].u.ki.wVk = VK_LWIN;
+                inputs[5].u.ki.wScan = winScan;
+                inputs[5].u.ki.dwFlags = KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP;
+
+                SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT)));
+            }
+            catch { }
+        }
+
+        public static void SendWinPrintScreen()
+        {
+            try
+            {
+                ushort winScan = (ushort)MapVirtualKey(VK_LWIN, 0);
+                ushort prtScan = (ushort)MapVirtualKey(VK_SNAPSHOT, 0);
+
+                INPUT[] inputs = new INPUT[4];
+                inputs[0].type = INPUT_KEYBOARD;
+                inputs[0].u.ki.wVk = VK_LWIN;
+                inputs[0].u.ki.wScan = winScan;
+                inputs[0].u.ki.dwFlags = KEYEVENTF_EXTENDEDKEY;
+
+                inputs[1].type = INPUT_KEYBOARD;
+                inputs[1].u.ki.wVk = VK_SNAPSHOT;
+                inputs[1].u.ki.wScan = prtScan;
+                inputs[1].u.ki.dwFlags = KEYEVENTF_EXTENDEDKEY;
+
+                inputs[2].type = INPUT_KEYBOARD;
+                inputs[2].u.ki.wVk = VK_SNAPSHOT;
+                inputs[2].u.ki.wScan = prtScan;
+                inputs[2].u.ki.dwFlags = KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP;
+
+                inputs[3].type = INPUT_KEYBOARD;
+                inputs[3].u.ki.wVk = VK_LWIN;
+                inputs[3].u.ki.wScan = winScan;
+                inputs[3].u.ki.dwFlags = KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP;
 
                 SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT)));
             }

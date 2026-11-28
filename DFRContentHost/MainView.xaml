@@ -628,6 +628,34 @@
             </Grid>
           </Border>
 
+          <!-- Quick Screenshot Button (Short Tap = Win+Shift+S Snip, Long Press 0.45s = Win+PrtScn Fullscreen) -->
+          <Border Name="QuickScreenshotButtonBorder" Margin="2,0" Width="30" Height="26" Background="#262629" CornerRadius="8"
+                  BorderBrush="{Binding SystemUtility.ScreenshotBorderBrush}" BorderThickness="1" VerticalAlignment="Center"
+                  IsVisible="{Binding ShowQuickScreenshotWidget}"
+                  PointerPressed="OnScreenshotPointerPressed" PointerReleased="OnScreenshotPointerReleased">
+            <Path Width="14" Height="12" Stretch="Uniform"
+                  Data="M 1.5,3.5 L 4.5,3.5 L 5.5,1.5 L 9.5,1.5 L 10.5,3.5 L 13.5,3.5 C 14.3,3.5 15,4.2 15,5 L 15,11 C 15,11.8 14.3,12.5 13.5,12.5 L 1.5,12.5 C 0.7,12.5 0,11.8 0,11 L 0,5 C 0,4.2 0.7,3.5 1.5,3.5 Z M 7.5,5.4 C 8.94,5.4 10.1,6.56 10.1,8.0 C 10.1,9.44 8.94,10.6 7.5,10.6 C 6.06,10.6 4.9,9.44 4.9,8.0 C 4.9,6.56 6.06,5.4 7.5,5.4 Z"
+                  Stroke="#E5E5EA" StrokeThickness="1.35"
+                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                  IsHitTestVisible="False" />
+          </Border>
+
+          <!-- Keep-Awake / Caffeinate Toggle Button (1-Tap prevents display/system sleep) -->
+          <Border Name="KeepAwakeButtonBorder" Margin="2,0" Width="30" Height="26"
+                  Background="{Binding SystemUtility.KeepAwakeButtonBg}" CornerRadius="8"
+                  BorderBrush="{Binding SystemUtility.KeepAwakeBorderBrush}" BorderThickness="1" VerticalAlignment="Center"
+                  IsVisible="{Binding ShowKeepAwakeWidget}">
+            <Button Width="28" Height="24" Click="OnKeepAwakeClicked"
+                    BorderThickness="0" Background="Transparent" Padding="0"
+                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+              <Path Width="14" Height="13" Stretch="Uniform"
+                    Data="M 2,5.5 L 10.5,5.5 L 10.5,9.8 C 10.5,11.7 9.0,13 6.25,13 C 3.5,13 2,11.7 2,9.8 Z M 10.5,6.6 L 12.2,6.6 C 13.3,6.6 14,7.3 14,8.3 C 14,9.3 13.3,10 12.2,10 L 10.5,10 M 4.5,3.8 C 4.3,2.7 5.4,2.3 5.0,1.2 M 8.0,3.8 C 7.8,2.7 8.9,2.3 8.5,1.2"
+                    Stroke="{Binding SystemUtility.KeepAwakeIconBrush}" StrokeThickness="1.35"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    IsHitTestVisible="False" />
+            </Button>
+          </Border>
+
           <!-- Ask Gemini Combo Button (Short Tap = Clipboard Ticker, Long Press 0.45s = Google Gemini Desktop App) -->
           <Border Name="AskGeminiButtonBorder" Margin="3,0" Width="34" Height="26" Background="#262629" CornerRadius="8"
                   BorderBrush="{Binding AskGemini.ButtonBorderBrush}" BorderThickness="1" VerticalAlignment="Center"
@@ -716,21 +744,36 @@
                 </Grid>
               </Button>
 
-              <!-- Battery (if available) -->
-              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding ShowBatteryWidget}">
-                <Border Width="1" Height="10" Background="#3A3A3E" Margin="6,0" VerticalAlignment="Center" />
-                <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{Binding Telemetry.BatteryColor}"
-                           Text="{Binding Telemetry.BatteryGlyph}" VerticalAlignment="Center" Margin="0,0,3,0" />
-                <TextBlock Text="{Binding Telemetry.BatteryText}" Foreground="#F2F2F7"
-                           FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif" FontSize="10" FontWeight="Medium" VerticalAlignment="Center" />
-              </StackPanel>
+              <!-- Interactive Right Telemetry Area (Tap to cycle: Battery/Temp -> CPU/RAM -> Disk/Batt -> Net/IP) -->
+              <Button Height="22" Click="OnTelemetryCycleClicked"
+                      BorderThickness="0" Background="Transparent" Padding="0"
+                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                      IsVisible="{Binding ShowTelemetryCycleButton}">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">
+                  <!-- Battery (if available) -->
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding ShowBatteryWidget}">
+                    <Border Width="1" Height="10" Background="#3A3A3E" Margin="6,0" VerticalAlignment="Center" />
+                    <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{Binding Telemetry.BatteryColor}"
+                               Text="{Binding Telemetry.BatteryGlyph}" VerticalAlignment="Center" Margin="0,0,3,0" />
+                    <TextBlock Text="{Binding Telemetry.BatteryText}" Foreground="#F2F2F7"
+                               FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif" FontSize="10" FontWeight="Medium" VerticalAlignment="Center" />
+                  </StackPanel>
 
-              <!-- CPU Temperature (gracefully hidden if sensor not available) -->
-              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding ShowCpuTempWidget}">
-                <Border Width="1" Height="10" Background="#3A3A3E" Margin="6,0" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding Telemetry.CpuTempText}" Foreground="#FF9F0A"
-                           FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" />
-              </StackPanel>
+                  <!-- CPU Temperature (gracefully hidden if sensor not available) -->
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding ShowCpuTempWidget}">
+                    <Border Width="1" Height="10" Background="#3A3A3E" Margin="6,0" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Telemetry.CpuTempText}" Foreground="#FF9F0A"
+                               FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" />
+                  </StackPanel>
+
+                  <!-- Extended System Telemetry Modes (CPU/RAM, Disk/Batt, Net/IP) -->
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding Telemetry.IsExtendedTelemetryMode}">
+                    <Border Width="1" Height="10" Background="#3A3A3E" Margin="6,0" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Telemetry.ExtendedTelemetryText}" Foreground="{Binding Telemetry.ExtendedTelemetryBrush}"
+                               FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" />
+                  </StackPanel>
+                </StackPanel>
+              </Button>
             </StackPanel>
           </Border>
 

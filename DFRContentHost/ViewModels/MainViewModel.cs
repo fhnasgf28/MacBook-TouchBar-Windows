@@ -39,6 +39,8 @@ namespace DFRContentHost.ViewModels
                 this.RaisePropertyChanged(nameof(IsTelemetryVisible));
                 this.RaisePropertyChanged(nameof(ShowAgyUsageWidget));
                 this.RaisePropertyChanged(nameof(ShowAskGeminiWidget));
+                this.RaisePropertyChanged(nameof(ShowQuickScreenshotWidget));
+                this.RaisePropertyChanged(nameof(ShowKeepAwakeWidget));
                 AgyTelemetry?.SetVisibilityState(IsAgyUsageWidgetEnabled, ShowAgyUsageWidget);
             }
         }
@@ -407,9 +409,34 @@ namespace DFRContentHost.ViewModels
         public AmbientProgressViewModel AmbientFocus { get; }
         public AskGeminiViewModel AskGemini { get; }
         public LiveLyricsViewModel LiveLyrics { get; }
+        public SystemUtilityViewModel SystemUtility { get; }
 
         public bool ShowNormalClockText => !(AmbientFocus?.HasClockOverride ?? false);
         public bool ShowAmbientBar => IsNormalModeVisible && (AmbientFocus?.IsBarVisible ?? false);
+
+        private bool _isQuickScreenshotWidgetEnabled = true;
+        public bool IsQuickScreenshotWidgetEnabled
+        {
+            get => _isQuickScreenshotWidgetEnabled;
+            set
+            {
+                this.RaiseAndSetIfChanged(ref _isQuickScreenshotWidgetEnabled, value);
+                this.RaisePropertyChanged(nameof(ShowQuickScreenshotWidget));
+            }
+        }
+        public bool ShowQuickScreenshotWidget => IsQuickScreenshotWidgetEnabled && _expandedSliderWidth < 30.0;
+
+        private bool _isKeepAwakeWidgetEnabled = true;
+        public bool IsKeepAwakeWidgetEnabled
+        {
+            get => _isKeepAwakeWidgetEnabled;
+            set
+            {
+                this.RaiseAndSetIfChanged(ref _isKeepAwakeWidgetEnabled, value);
+                this.RaisePropertyChanged(nameof(ShowKeepAwakeWidget));
+            }
+        }
+        public bool ShowKeepAwakeWidget => IsKeepAwakeWidgetEnabled && _expandedSliderWidth < 30.0;
 
         private bool _isAskGeminiWidgetEnabled = true;
         public bool IsAskGeminiWidgetEnabled
@@ -556,9 +583,10 @@ namespace DFRContentHost.ViewModels
             {
                 this.RaiseAndSetIfChanged(ref _isBatteryWidgetEnabled, value);
                 this.RaisePropertyChanged(nameof(ShowBatteryWidget));
+                this.RaisePropertyChanged(nameof(ShowTelemetryCycleButton));
             }
         }
-        public bool ShowBatteryWidget => IsBatteryWidgetEnabled && (Telemetry?.IsBatteryPresent ?? false);
+        public bool ShowBatteryWidget => IsBatteryWidgetEnabled && (Telemetry?.IsBatteryPresent ?? false) && (Telemetry?.IsDefaultTelemetryMode ?? true);
 
         private bool _isCpuTempWidgetEnabled = true;
         public bool IsCpuTempWidgetEnabled
@@ -568,9 +596,11 @@ namespace DFRContentHost.ViewModels
             {
                 this.RaiseAndSetIfChanged(ref _isCpuTempWidgetEnabled, value);
                 this.RaisePropertyChanged(nameof(ShowCpuTempWidget));
+                this.RaisePropertyChanged(nameof(ShowTelemetryCycleButton));
             }
         }
-        public bool ShowCpuTempWidget => IsCpuTempWidgetEnabled && (Telemetry?.IsCpuTempAvailable ?? false);
+        public bool ShowCpuTempWidget => IsCpuTempWidgetEnabled && (Telemetry?.IsCpuTempAvailable ?? false) && (Telemetry?.IsDefaultTelemetryMode ?? true);
+        public bool ShowTelemetryCycleButton => ShowBatteryWidget || ShowCpuTempWidget || (Telemetry?.IsExtendedTelemetryMode ?? false);
 
         private bool _isPowerWidgetEnabled = true;
         public bool IsPowerWidgetEnabled
@@ -697,6 +727,12 @@ namespace DFRContentHost.ViewModels
                         case "LiveLyrics":
                             if (LiveLyrics != null) LiveLyrics.IsWidgetEnabled = w.Enabled;
                             break;
+                        case "QuickScreenshot":
+                            IsQuickScreenshotWidgetEnabled = w.Enabled;
+                            break;
+                        case "KeepAwake":
+                            IsKeepAwakeWidgetEnabled = w.Enabled;
+                            break;
                     }
                 }
             }
@@ -756,6 +792,7 @@ namespace DFRContentHost.ViewModels
                     AskGemini.ViewportWidth = GeminiTickerViewportWidth;
                 });
             LiveLyrics = new LiveLyricsViewModel();
+            SystemUtility = new SystemUtilityViewModel();
             LiveLyrics.LyricsModeChangedByUser += enabled =>
             {
                 var cfg = Models.ConfigManager.Instance.Current;
@@ -770,9 +807,24 @@ namespace DFRContentHost.ViewModels
             SmtcViewModel.WhenAnyValue(x => x.Position)
                 .Subscribe(pos => LiveLyrics.UpdatePosition(pos));
             Telemetry.WhenAnyValue(x => x.IsCpuTempAvailable)
-                .Subscribe(_ => this.RaisePropertyChanged(nameof(ShowCpuTempWidget)));
+                .Subscribe(_ =>
+                {
+                    this.RaisePropertyChanged(nameof(ShowCpuTempWidget));
+                    this.RaisePropertyChanged(nameof(ShowTelemetryCycleButton));
+                });
             Telemetry.WhenAnyValue(x => x.IsBatteryPresent)
-                .Subscribe(_ => this.RaisePropertyChanged(nameof(ShowBatteryWidget)));
+                .Subscribe(_ =>
+                {
+                    this.RaisePropertyChanged(nameof(ShowBatteryWidget));
+                    this.RaisePropertyChanged(nameof(ShowTelemetryCycleButton));
+                });
+            Telemetry.WhenAnyValue(x => x.DisplayMode)
+                .Subscribe(_ =>
+                {
+                    this.RaisePropertyChanged(nameof(ShowBatteryWidget));
+                    this.RaisePropertyChanged(nameof(ShowCpuTempWidget));
+                    this.RaisePropertyChanged(nameof(ShowTelemetryCycleButton));
+                });
             InitScrollAnimation();
 
             SmtcViewModel.WhenAnyValue(x => x.IsSmtcActive)

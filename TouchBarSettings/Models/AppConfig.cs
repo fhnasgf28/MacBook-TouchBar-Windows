@@ -80,7 +80,9 @@ namespace TouchBarSettings.Models
                 new WidgetConfigItem { Id = "Power", Name = "Кнопка питания / Меню", Enabled = true, Order = 8 },
                 new WidgetConfigItem { Id = "AmbientBar", Name = "Ambient Progress Bar (2px Focus)", Enabled = true, Order = 9 },
                 new WidgetConfigItem { Id = "AskGemini", Name = "Ask Gemini (Clipboard Ticker)", Enabled = true, Order = 10 },
-                new WidgetConfigItem { Id = "LiveLyrics", Name = "Live Karaoke Lyrics (YT / Spotify)", Enabled = true, Order = 11 }
+                new WidgetConfigItem { Id = "LiveLyrics", Name = "Live Karaoke Lyrics (YT / Spotify)", Enabled = true, Order = 11 },
+                new WidgetConfigItem { Id = "QuickScreenshot", Name = "Quick Screenshot (Snip / Full)", Enabled = true, Order = 12 },
+                new WidgetConfigItem { Id = "KeepAwake", Name = "Keep-Awake / Caffeinate Toggle", Enabled = true, Order = 13 }
             };
             return config;
         }
@@ -240,6 +242,29 @@ namespace TouchBarSettings.Models
                     Order = maxOrder
                 });
             }
+
+            AppendMissingWidget(config, "QuickScreenshot", "Quick Screenshot (Snip / Full)");
+            AppendMissingWidget(config, "KeepAwake", "Keep-Awake / Caffeinate Toggle");
+        }
+
+        private static void AppendMissingWidget(AppConfig config, string id, string name)
+        {
+            if (config.Widgets.Exists(w => string.Equals(w.Id, id, StringComparison.OrdinalIgnoreCase)))
+            {
+                return;
+            }
+            int maxOrder = 0;
+            foreach (var w in config.Widgets)
+            {
+                if (w.Order >= maxOrder) maxOrder = w.Order + 1;
+            }
+            config.Widgets.Add(new WidgetConfigItem
+            {
+                Id = id,
+                Name = name,
+                Enabled = true,
+                Order = maxOrder
+            });
         }
 
         public static void Save(AppConfig config)

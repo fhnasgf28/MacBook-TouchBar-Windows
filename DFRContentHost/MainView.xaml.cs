@@ -112,6 +112,77 @@ namespace DFRContentHost
             Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
         }
 
+        private void OnTelemetryCycleClicked(object sender, RoutedEventArgs e)
+        {
+            ViewModel?.NotifyUserActive();
+            ViewModel?.Companion?.NotifyUserInteracting();
+            ViewModel?.Telemetry?.CycleDisplayMode();
+            Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
+        }
+
+        private void OnKeepAwakeClicked(object sender, RoutedEventArgs e)
+        {
+            ViewModel?.NotifyUserActive();
+            ViewModel?.Companion?.NotifyUserInteracting();
+            ViewModel?.SystemUtility?.ToggleKeepAwake();
+            Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
+        }
+
+        private Avalonia.Threading.DispatcherTimer _screenshotLongPressTimer;
+        private bool _isScreenshotPointerDown = false;
+        private bool _screenshotLongPressFired = false;
+
+        private void OnScreenshotPointerPressed(object sender, PointerPressedEventArgs e)
+        {
+            ViewModel?.NotifyUserActive();
+            ViewModel?.Companion?.NotifyUserInteracting();
+            if (sender is Border border)
+            {
+                e.Device.Capture(border);
+            }
+
+            _isScreenshotPointerDown = true;
+            _screenshotLongPressFired = false;
+
+            if (_screenshotLongPressTimer == null)
+            {
+                _screenshotLongPressTimer = new Avalonia.Threading.DispatcherTimer
+                {
+                    Interval = TimeSpan.FromMilliseconds(450)
+                };
+                _screenshotLongPressTimer.Tick += (s, args) =>
+                {
+                    _screenshotLongPressTimer.Stop();
+                    if (_isScreenshotPointerDown && !_screenshotLongPressFired)
+                    {
+                        _screenshotLongPressFired = true;
+                        ViewModel?.SystemUtility?.TriggerFullScreenshot();
+                        Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
+                    }
+                };
+            }
+
+            _screenshotLongPressTimer.Stop();
+            _screenshotLongPressTimer.Start();
+            e.Handled = true;
+        }
+
+        private void OnScreenshotPointerReleased(object sender, PointerReleasedEventArgs e)
+        {
+            _screenshotLongPressTimer?.Stop();
+            bool shouldShortTap = _isScreenshotPointerDown && !_screenshotLongPressFired;
+            _isScreenshotPointerDown = false;
+            _screenshotLongPressFired = false;
+            e.Device.Capture(null);
+
+            if (shouldShortTap)
+            {
+                ViewModel?.SystemUtility?.TriggerSnipScreenshot();
+                Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
+            }
+            e.Handled = true;
+        }
+
         private Avalonia.Threading.DispatcherTimer _geminiLongPressTimer;
         private bool _isGeminiPointerDown = false;
         private bool _geminiLongPressFired = false;

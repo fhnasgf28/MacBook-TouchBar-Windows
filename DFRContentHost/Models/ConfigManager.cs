@@ -178,6 +178,29 @@ namespace DFRContentHost.Models
                     Order = maxOrder
                 });
             }
+
+            AppendMissingWidget(config, "QuickScreenshot", "Quick Screenshot (Snip / Full)");
+            AppendMissingWidget(config, "KeepAwake", "Keep-Awake / Caffeinate Toggle");
+        }
+
+        private static void AppendMissingWidget(AppConfig config, string id, string name)
+        {
+            if (config.Widgets.Exists(w => string.Equals(w.Id, id, StringComparison.OrdinalIgnoreCase)))
+            {
+                return;
+            }
+            int maxOrder = 0;
+            foreach (var w in config.Widgets)
+            {
+                if (w.Order >= maxOrder) maxOrder = w.Order + 1;
+            }
+            config.Widgets.Add(new WidgetConfigItem
+            {
+                Id = id,
+                Name = name,
+                Enabled = true,
+                Order = maxOrder
+            });
         }
 
         public void Save(AppConfig config)

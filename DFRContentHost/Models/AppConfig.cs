@@ -81,7 +81,9 @@ namespace DFRContentHost.Models
                 new WidgetConfigItem { Id = "Power", Name = "Кнопка питания / Меню", Enabled = true, Order = 8 },
                 new WidgetConfigItem { Id = "AmbientBar", Name = "Ambient Progress Bar (2px Focus)", Enabled = true, Order = 9 },
                 new WidgetConfigItem { Id = "AskGemini", Name = "Ask Gemini (Clipboard Ticker)", Enabled = true, Order = 10 },
-                new WidgetConfigItem { Id = "LiveLyrics", Name = "Live Karaoke Lyrics (YT / Spotify)", Enabled = true, Order = 11 }
+                new WidgetConfigItem { Id = "LiveLyrics", Name = "Live Karaoke Lyrics (YT / Spotify)", Enabled = true, Order = 11 },
+                new WidgetConfigItem { Id = "QuickScreenshot", Name = "Quick Screenshot (Snip / Full)", Enabled = true, Order = 12 },
+                new WidgetConfigItem { Id = "KeepAwake", Name = "Keep-Awake / Caffeinate Toggle", Enabled = true, Order = 13 }
             };
             return config;
         }

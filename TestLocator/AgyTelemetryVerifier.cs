@@ -63,7 +63,15 @@ namespace TestLocator
             passed++;
             Console.WriteLine("[PASS] 13. LyricsIndonesianNoiseReversedAndAutoFallback");
 
-            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/13)");
+            TestQuickScreenshotAndKeepAwakeToggle();
+            passed++;
+            Console.WriteLine("[PASS] 14. QuickScreenshotAndKeepAwakeToggle");
+
+            TestTelemetryFourModeSystemMetricsCycle();
+            passed++;
+            Console.WriteLine("[PASS] 15. TelemetryFourModeSystemMetricsCycle");
+
+            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/15)");
             return 0;
         }
 
@@ -217,7 +225,7 @@ namespace TestLocator
         private static void TestWidgetMigrationAndI18n()
         {
             var hostDef = DFRContentHost.Models.AppConfig.CreateDefault();
-            AssertEqual(hostDef.Widgets.Count, 12, "host-default-widgets-count");
+            AssertEqual(hostDef.Widgets.Count, 14, "host-default-widgets-count");
             AssertEqual(hostDef.Widgets[4].Id, "AgyUsage", "host-default-agy-order");
 
             var legacyHost = new DFRContentHost.Models.AppConfig
@@ -235,7 +243,7 @@ namespace TestLocator
                 }
             };
             DFRContentHost.Models.ConfigManager.EnsureWidgetsList(legacyHost);
-            AssertEqual(legacyHost.Widgets.Count, 12, "migrated-host-widgets-count");
+            AssertEqual(legacyHost.Widgets.Count, 14, "migrated-host-widgets-count");
             var hostAgy = legacyHost.Widgets.Find(w => w.Id == "AgyUsage");
             if (hostAgy == null) throw new Exception("AgyUsage missing after host migration");
             var hostAmbient = legacyHost.Widgets.Find(w => w.Id == "AmbientBar");
@@ -244,10 +252,16 @@ namespace TestLocator
             if (hostGemini == null) throw new Exception("AskGemini missing after host migration");
             var hostLyrics = legacyHost.Widgets.Find(w => w.Id == "LiveLyrics");
             if (hostLyrics == null) throw new Exception("LiveLyrics missing after host migration");
+            var hostShot = legacyHost.Widgets.Find(w => w.Id == "QuickScreenshot");
+            if (hostShot == null) throw new Exception("QuickScreenshot missing after host migration");
+            var hostAwake = legacyHost.Widgets.Find(w => w.Id == "KeepAwake");
+            if (hostAwake == null) throw new Exception("KeepAwake missing after host migration");
             AssertEqual(hostAgy.Enabled, true, "migrated-host-agy-enabled");
             AssertEqual(hostAmbient.Enabled, true, "migrated-host-ambient-enabled");
             AssertEqual(hostGemini.Enabled, true, "migrated-host-gemini-enabled");
             AssertEqual(hostLyrics.Enabled, true, "migrated-host-lyrics-enabled");
+            AssertEqual(hostShot.Enabled, true, "migrated-host-shot-enabled");
+            AssertEqual(hostAwake.Enabled, true, "migrated-host-awake-enabled");
             AssertEqual(hostAgy.Order, 4, "migrated-host-agy-order");
             AssertEqual(legacyHost.Widgets.Find(w => w.Id == "Clock").Order, 5, "migrated-host-clock-shifted");
 
@@ -256,12 +270,16 @@ namespace TestLocator
             hostAmbient.Enabled = false;
             hostGemini.Enabled = false;
             hostLyrics.Enabled = false;
+            hostShot.Enabled = false;
+            hostAwake.Enabled = false;
             DFRContentHost.Models.ConfigManager.EnsureWidgetsList(legacyHost);
-            AssertEqual(legacyHost.Widgets.Count, 12, "idempotent-host-widgets-count");
+            AssertEqual(legacyHost.Widgets.Count, 14, "idempotent-host-widgets-count");
             AssertEqual(legacyHost.Widgets.Find(w => w.Id == "AgyUsage").Enabled, false, "preserved-disabled-agy");
             AssertEqual(legacyHost.Widgets.Find(w => w.Id == "AmbientBar").Enabled, false, "preserved-disabled-ambient");
             AssertEqual(legacyHost.Widgets.Find(w => w.Id == "AskGemini").Enabled, false, "preserved-disabled-gemini");
             AssertEqual(legacyHost.Widgets.Find(w => w.Id == "LiveLyrics").Enabled, false, "preserved-disabled-lyrics");
+            AssertEqual(legacyHost.Widgets.Find(w => w.Id == "QuickScreenshot").Enabled, false, "preserved-disabled-shot");
+            AssertEqual(legacyHost.Widgets.Find(w => w.Id == "KeepAwake").Enabled, false, "preserved-disabled-awake");
 
             // TouchBarSettings migration & I18n
             var legacySettings = new TouchBarSettings.Models.AppConfig
@@ -592,6 +610,79 @@ namespace TestLocator
             AssertEqual(vm.ShowLyricsStrip, true, "auto-resumes-lyrics-for-song");
             AssertEqual(vm.ShowStandardScrubber, false, "hides-scrubber-when-lyrics-found");
             AssertEqual(vm.CurrentLyricText, "Hello world lyric", "auto-resumed-lyric-text");
+        }
+
+        private static void TestQuickScreenshotAndKeepAwakeToggle()
+        {
+            int snipCalls = 0;
+            int fullShotCalls = 0;
+            bool lastKeepAwakeFlag = false;
+            int keepAwakeApplyCalls = 0;
+
+            using var utilVm = new DFRContentHost.ViewModels.SystemUtilityViewModel(
+                startTimers: false,
+                snipTrigger: () => snipCalls++,
+                fullShotTrigger: () => fullShotCalls++,
+                executionStateSetter: active => { keepAwakeApplyCalls++; lastKeepAwakeFlag = active; });
+
+            AssertEqual(utilVm.IsKeepAwakeActive, false, "keep-awake-off-initially");
+            utilVm.TriggerSnipScreenshot();
+            AssertEqual(snipCalls, 1, "snip-triggered-once");
+            utilVm.TriggerFullScreenshot();
+            AssertEqual(fullShotCalls, 1, "full-shot-triggered-once");
+
+            utilVm.ToggleKeepAwake();
+            AssertEqual(utilVm.IsKeepAwakeActive, true, "keep-awake-toggled-on");
+            AssertEqual(lastKeepAwakeFlag, true, "win32-keep-awake-applied-true");
+
+            utilVm.ToggleKeepAwake();
+            AssertEqual(utilVm.IsKeepAwakeActive, false, "keep-awake-toggled-off");
+            AssertEqual(lastKeepAwakeFlag, false, "win32-keep-awake-applied-false");
+            AssertEqual(keepAwakeApplyCalls, 2, "keep-awake-setter-called-twice");
+        }
+
+        private static void TestTelemetryFourModeSystemMetricsCycle()
+        {
+            AssertEqual(SystemMetricsHelper.FormatRate(512), "0K", "rate-under-1kb");
+            AssertEqual(SystemMetricsHelper.FormatRate(184320), "180K", "rate-180kb");
+            AssertEqual(SystemMetricsHelper.FormatRate(2516582), "2.4M", "rate-2.4mb");
+
+            var vm = new DFRContentHost.ViewModels.TelemetryViewModel(startTimers: false);
+            AssertEqual(vm.DisplayMode, 0, "default-telemetry-mode-0");
+            AssertEqual(vm.IsDefaultTelemetryMode, true, "default-mode-true");
+
+            vm.ApplyExtendedMetrics(
+                cpuLoadPercent: 24,
+                ramUsedGb: 9.4,
+                ramTotalGb: 16.0,
+                diskFreeGb: 48.2,
+                rxBytesPerSec: 2516582,
+                txBytesPerSec: 184320,
+                localIp: "192.168.1.12",
+                batteryPercent: 88,
+                isCharging: true,
+                batteryLifeSeconds: -1);
+
+            // Tap 1 -> Mode 1 (CPU + RAM)
+            vm.CycleDisplayMode();
+            AssertEqual(vm.DisplayMode, 1, "mode-1-cpu-ram");
+            AssertEqual(vm.IsExtendedTelemetryMode, true, "extended-mode-1-visible");
+            AssertEqual(vm.ExtendedTelemetryText, "CPU 24% \u00B7 RAM 9.4/16G", "mode-1-text");
+
+            // Tap 2 -> Mode 2 (Disk + Battery)
+            vm.CycleDisplayMode();
+            AssertEqual(vm.DisplayMode, 2, "mode-2-disk-batt");
+            AssertEqual(vm.ExtendedTelemetryText, "C: 48G \u00B7 88% AC", "mode-2-text");
+
+            // Tap 3 -> Mode 3 (Network Speed + Local IP)
+            vm.CycleDisplayMode();
+            AssertEqual(vm.DisplayMode, 3, "mode-3-net-ip");
+            AssertEqual(vm.ExtendedTelemetryText, "\u2193 2.4M \u2191 180K \u00B7 192.168.1.12", "mode-3-text");
+
+            // Tap 4 -> Back to Mode 0 (Default Battery + Temp)
+            vm.CycleDisplayMode();
+            AssertEqual(vm.DisplayMode, 0, "cycled-back-to-mode-0");
+            AssertEqual(vm.IsDefaultTelemetryMode, true, "default-mode-restored");
         }
     }
 }

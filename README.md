@@ -32,7 +32,12 @@ Supports all Touch Bar MacBook Pro models (13", 15", 16" from 2016 through 2020 
    * Spec & plan: `docs/2026-11-28-ask-gemini-ticker-plan.md` & `docs/2026-11-28-gemini-combo-and-live-lyrics-plan.md`.
 4. **Live Synced Karaoke Lyrics (`LiveLyrics` for YouTube, YT Music, & Spotify):**
    * Cleans noisy YouTube video titles automatically, fetches timestamped `.lrc` synced lyrics from LRCLIB with local disk caching (`%LOCALAPPDATA%\MacBookTouchBar\lyrics_cache`), and renders a 2-line 60 FPS slide-up karaoke strip toggleable from the Media Strip vector microphone button.
-5. **One-Command Hot-Swap (`Deploy-CustomTouchBar.ps1`):**
+5. **System Utilities Suite (`QuickScreenshot`, `KeepAwake`, & 4-Mode Right Telemetry):**
+   * **Quick Screenshot (Camera Icon):** Short tap sends `Win + Shift + S` (Snipping Tool area capture to clipboard); Long-Press (`0.45s`) sends `Win + PrintScreen` (instant full-screen PNG save).
+   * **Keep-Awake / Caffeinate (Coffee Cup Icon):** 1-tap Win32 `SetThreadExecutionState` toggle glowing warm amber (`#FF9F0A`) while keeping display and system awake, cleanly released on exit.
+   * **4-Mode System Telemetry:** Tap the right side of the Telemetry capsule (Battery/Temp) to cycle **Battery + CPU Temp** -> **CPU % · RAM GB** -> **Disk C: Free · Battery ETA** -> **Live Net ↓/↑ · Local IPv4** (skipping `169.254.*` Apple T2 USB NCM).
+   * Spec & plan: `docs/2026-11-28-system-utilities-plan.md`.
+6. **One-Command Hot-Swap (`Deploy-CustomTouchBar.ps1`):**
    * Compiles `Release` DLLs, backs up stock `.orig` binaries, hot-swaps `DFRContentHost.dll` & `TouchBarSettings.dll`, and restarts the detached Touch Bar host in ~5 seconds.
 
 ---
