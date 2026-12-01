@@ -79,7 +79,15 @@ namespace TestLocator
             passed++;
             Console.WriteLine("[PASS] 17. ScrollbarMetricsRubberBandAndScrubberWidth");
 
-            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/17)");
+            TestQuotaJsonParsingHealthAndCountdown();
+            passed++;
+            Console.WriteLine("[PASS] 18. QuotaJsonParsingHealthAndCountdown");
+
+            TestViewModelQuotaFourModesManualRefreshAndStaleFallback();
+            passed++;
+            Console.WriteLine("[PASS] 19. ViewModelQuotaFourModesManualRefreshAndStaleFallback");
+
+            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/19)");
             return 0;
         }
 
@@ -784,6 +792,151 @@ namespace TestLocator
             var knobAtEnd = DFRContentHost.ViewModels.ResponsiveLayoutHelper.ComputeScrubberKnobX(80.0, 80.0);
             AssertEqual(fillAtHalf, 40.0, "scrubber-fill-scales-with-width");
             AssertEqual(knobAtEnd, 68.0, "scrubber-knob-clamps-to-width-minus-12");
+        }
+
+        private static void TestQuotaJsonParsingHealthAndCountdown()
+        {
+            DateTime nowUtc = new DateTime(2026, 12, 1, 17, 13, 0, DateTimeKind.Utc);
+            string liveJson =
+                "{" +
+                "\"conversation_id\":\"\"," +
+                "\"status\":\"SUCCESS\"," +
+                "\"response\":\"Gemini Models\\tWeekly Limit Remaining\\t86%\\t2026-12-08T16:12:56Z\\nGemini Models\\tFive Hour Limit Remaining\\t48%\\t2026-12-01T21:12:56Z\\nClaude and GPT models\\tWeekly Limit Remaining\\t41%\\t2026-12-02T09:25:35Z\\nClaude and GPT models\\tFive Hour Limit Remaining\\t83%\\t2026-12-01T21:50:10Z\\n\"," +
+                "\"usage\":{\"total_tokens\":0}," +
+                "\"command\":{\"name\":\"usage\",\"data\":{\"groups\":[" +
+                "{\"name\":\"Gemini Models\",\"buckets\":[" +
+                "{\"id\":\"gemini-weekly\",\"name\":\"Weekly Limit Remaining\",\"window\":\"weekly\",\"remaining_fraction\":0.863708,\"reset_time\":\"2026-12-08T16:12:56Z\"}," +
+                "{\"id\":\"gemini-5h\",\"name\":\"Five Hour Limit Remaining\",\"window\":\"5h\",\"remaining_fraction\":0.477359,\"reset_time\":\"2026-12-01T21:12:56Z\"}" +
+                "]}," +
+                "{\"name\":\"Claude and GPT models\",\"buckets\":[" +
+                "{\"id\":\"3p-weekly\",\"name\":\"Weekly Limit Remaining\",\"window\":\"weekly\",\"remaining_fraction\":0.412506,\"reset_time\":\"2026-12-02T09:25:35Z\"}," +
+                "{\"id\":\"3p-5h\",\"name\":\"Five Hour Limit Remaining\",\"window\":\"5h\",\"remaining_fraction\":0.825013,\"reset_time\":\"2026-12-01T21:50:10Z\"}" +
+                "]}]}}}";
+
+            var parsed = AgyQuotaSnapshot.ParseFromCliJson(liveJson, nowUtc);
+            AssertEqual(parsed.HasData, true, "quota-has-data");
+            AssertEqual(parsed.Gemini5hPct, (int?)48, "quota-gem-5h-pct");
+            AssertEqual(parsed.GeminiWeeklyPct, (int?)86, "quota-gem-wk-pct");
+            AssertEqual(parsed.Claude5hPct, (int?)83, "quota-claude-5h-pct");
+            AssertEqual(parsed.ClaudeWeeklyPct, (int?)41, "quota-claude-wk-pct");
+            AssertEqual(parsed.LowestRemainingPct, (int?)41, "quota-lowest-pct");
+            AssertEqual(parsed.OverallHealth, AgyQuotaHealth.Healthy, "quota-healthy-at-41");
+
+            // Countdown formatting checks
+            AssertEqual(AgyQuotaSnapshot.FormatCountdown(parsed.Gemini5hResetUtc, nowUtc), "4j", "countdown-4h");
+            AssertEqual(AgyQuotaSnapshot.FormatCountdown(parsed.GeminiWeeklyResetUtc, nowUtc), "7hr", "countdown-7d");
+            AssertEqual(AgyQuotaSnapshot.FormatCountdown(parsed.Claude5hResetUtc, nowUtc), "5j", "countdown-4h37m-rounds-5j");
+            AssertEqual(AgyQuotaSnapshot.FormatCountdown(parsed.ClaudeWeeklyResetUtc, nowUtc), "16j", "countdown-16h");
+            AssertEqual(AgyQuotaSnapshot.FormatCountdown(nowUtc.AddMinutes(42), nowUtc), "42m", "countdown-42m");
+            AssertEqual(AgyQuotaSnapshot.FormatCountdown(nowUtc.AddSeconds(-5), nowUtc), "now", "countdown-past-now");
+
+            // Health threshold checks (<20 Critical, 20..39 Warning, >=40 Healthy)
+            AssertEqual(AgyQuotaSnapshot.ComputeHealth(19), AgyQuotaHealth.Critical, "health-19-critical");
+            AssertEqual(AgyQuotaSnapshot.ComputeHealth(20), AgyQuotaHealth.Warning, "health-20-warning");
+            AssertEqual(AgyQuotaSnapshot.ComputeHealth(39), AgyQuotaHealth.Warning, "health-39-warning");
+            AssertEqual(AgyQuotaSnapshot.ComputeHealth(40), AgyQuotaHealth.Healthy, "health-40-healthy");
+
+            // Fallback TSV response parsing when command.data.groups is absent
+            string tsvOnlyJson =
+                "{\"status\":\"SUCCESS\",\"response\":\"Gemini Models\\tFive Hour Limit Remaining\\t15%\\t2026-12-01T18:00:00Z\\nClaude and GPT models\\tWeekly Limit Remaining\\t28%\\t2026-12-02T17:13:00Z\\n\"}";
+            var tsvParsed = AgyQuotaSnapshot.ParseFromCliJson(tsvOnlyJson, nowUtc);
+            AssertEqual(tsvParsed.HasData, true, "tsv-fallback-has-data");
+            AssertEqual(tsvParsed.Gemini5hPct, (int?)15, "tsv-gem-5h-15");
+            AssertEqual(tsvParsed.ClaudeWeeklyPct, (int?)28, "tsv-claude-wk-28");
+            AssertEqual(tsvParsed.GeminiHealth, AgyQuotaHealth.Critical, "tsv-gem-critical");
+            AssertEqual(tsvParsed.ClaudeHealth, AgyQuotaHealth.Warning, "tsv-claude-warning");
+            AssertEqual(tsvParsed.OverallHealth, AgyQuotaHealth.Critical, "tsv-overall-critical");
+
+            // Non-success status and malformed JSON safely return Empty
+            AssertEqual(AgyQuotaSnapshot.ParseFromCliJson("{\"status\":\"ERROR\"}", nowUtc).HasData, false, "error-status-empty");
+            AssertEqual(AgyQuotaSnapshot.ParseFromCliJson("not json at all", nowUtc).HasData, false, "malformed-json-empty");
+        }
+
+        private static void TestViewModelQuotaFourModesManualRefreshAndStaleFallback()
+        {
+            DateTime fakeNow = new DateTime(2026, 12, 1, 17, 13, 0, DateTimeKind.Utc);
+            int fetchCalls = 0;
+            AgyQuotaSnapshot nextQuota = new AgyQuotaSnapshot(
+                hasData: true,
+                gemini5hPct: 48,
+                geminiWeeklyPct: 86,
+                gemini5hResetUtc: new DateTime(2026, 12, 1, 21, 12, 56, DateTimeKind.Utc),
+                geminiWeeklyResetUtc: new DateTime(2026, 12, 8, 16, 12, 56, DateTimeKind.Utc),
+                claude5hPct: 83,
+                claudeWeeklyPct: 41,
+                claude5hResetUtc: new DateTime(2026, 12, 1, 21, 50, 10, DateTimeKind.Utc),
+                claudeWeeklyResetUtc: new DateTime(2026, 12, 2, 9, 25, 35, DateTimeKind.Utc),
+                fetchedAtUtc: fakeNow);
+
+            using var vm = new DFRContentHost.ViewModels.AgyTelemetryViewModel(
+                startTimers: false,
+                quotaFetcher: ct => { fetchCalls++; return System.Threading.Tasks.Task.FromResult(nextQuota); },
+                utcNowProvider: () => fakeNow);
+
+            // Initially no quota loaded -> falls back cleanly to legacy Standby
+            AssertEqual(vm.HasQuota, false, "quota-initially-false");
+            AssertEqual(vm.PrimaryText, "AGY", "pre-quota-primary");
+            AssertEqual(vm.SecondaryText, "Standby", "pre-quota-secondary");
+
+            // Load active session snapshot too so Mode 3 has token breakdown to display
+            vm.ApplySnapshot(new AgyTelemetrySnapshot(
+                AgyAgentState.Idle,
+                "gemini-4-carbon-high",
+                "G4-Carbon",
+                3000,
+                77400,
+                374,
+                142500,
+                4240,
+                fakeNow));
+
+            // Trigger manual refresh (long-press behavior) -> loads quota & enters Mode 0
+            vm.ForceRefreshQuotaAsync().GetAwaiter().GetResult();
+            AssertEqual(fetchCalls, 1, "manual-refresh-called-once");
+            AssertEqual(vm.HasQuota, true, "has-quota-after-refresh");
+            AssertEqual(vm.DisplayMode, 0, "starts-at-mode-0");
+            AssertEqual(vm.PrimaryText, "G 48%\u00B786%", "mode-0-gemini-glance");
+            AssertEqual(vm.SecondaryText, "C 83%\u00B741%", "mode-0-claude-glance");
+            AssertEqual(vm.QuotaHealth, AgyQuotaHealth.Healthy, "mode-0-healthy");
+
+            // Tap 1 -> Mode 1 (Gemini detailed countdown)
+            vm.CycleDisplayMode();
+            AssertEqual(vm.DisplayMode, 1, "mode-1-gemini-detail");
+            AssertEqual(vm.PrimaryText, "Gem 5h 48% (4j)", "mode-1-primary");
+            AssertEqual(vm.SecondaryText, "Wk 86% (7hr)", "mode-1-secondary");
+
+            // Tap 2 -> Mode 2 (Claude & GPT detailed countdown)
+            vm.CycleDisplayMode();
+            AssertEqual(vm.DisplayMode, 2, "mode-2-claude-detail");
+            AssertEqual(vm.PrimaryText, "C/G 5h 83% (5j)", "mode-2-primary");
+            AssertEqual(vm.SecondaryText, "Wk 41% (16j)", "mode-2-secondary");
+
+            // Tap 3 -> Mode 3 (Active session token breakdown preserved!)
+            vm.CycleDisplayMode();
+            AssertEqual(vm.DisplayMode, 3, "mode-3-tokens");
+            AssertEqual(vm.PrimaryText, "G4-Carbon", "mode-3-primary");
+            AssertEqual(vm.SecondaryText, "In 3.0k \u00B7 C 77.4k \u00B7 Out 374", "mode-3-secondary");
+
+            // Tap 4 -> Back to Mode 0
+            vm.CycleDisplayMode();
+            AssertEqual(vm.DisplayMode, 0, "cycled-back-mode-0");
+            AssertEqual(vm.PrimaryText, "G 48%\u00B786%", "cycled-back-primary");
+
+            // Transient empty fetch must NOT erase last valid quota; after 16m it marks stale (" ?")
+            nextQuota = AgyQuotaSnapshot.Empty;
+            fakeNow = fakeNow.AddMinutes(16);
+            vm.ForceRefreshQuotaAsync().GetAwaiter().GetResult();
+            AssertEqual(vm.HasQuota, true, "transient-failure-preserves-last-quota");
+            AssertEqual(vm.IsQuotaStale, true, "stale-flag-after-16m");
+            AssertEqual(vm.SecondaryText, "C 83%\u00B741% ?", "stale-indicator-appended");
+
+            // Critical quota (<20%) flips overall health to Critical
+            vm.ApplyQuota(new AgyQuotaSnapshot(
+                true, 55, 80, null, null, 12, 35, null, null, fakeNow));
+            AssertEqual(vm.QuotaHealth, AgyQuotaHealth.Critical, "critical-health-below-20");
+            AssertEqual(vm.IsQuotaStale, false, "fresh-quota-clears-stale");
+            AssertEqual(vm.PrimaryText, "G 55%\u00B780%", "updated-gem-pcts");
+            AssertEqual(vm.SecondaryText, "C 12%\u00B735%", "updated-claude-pcts");
         }
     }
 }

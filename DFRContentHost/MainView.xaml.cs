@@ -117,12 +117,59 @@ namespace DFRContentHost
             Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
         }
 
-        private void OnAgyUsageClicked(object sender, RoutedEventArgs e)
+        private Avalonia.Threading.DispatcherTimer _agyLongPressTimer;
+        private bool _isAgyPointerDown = false;
+        private bool _agyLongPressFired = false;
+
+        private void OnAgyUsagePointerPressed(object sender, PointerPressedEventArgs e)
         {
             ViewModel?.NotifyUserActive();
             ViewModel?.Companion?.NotifyUserInteracting();
-            ViewModel?.AgyTelemetry?.CycleDisplayMode();
-            Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
+            if (sender is Border border)
+            {
+                e.Device.Capture(border);
+            }
+
+            _isAgyPointerDown = true;
+            _agyLongPressFired = false;
+
+            if (_agyLongPressTimer == null)
+            {
+                _agyLongPressTimer = new Avalonia.Threading.DispatcherTimer
+                {
+                    Interval = TimeSpan.FromMilliseconds(450)
+                };
+                _agyLongPressTimer.Tick += (s, args) =>
+                {
+                    _agyLongPressTimer.Stop();
+                    if (_isAgyPointerDown && !_agyLongPressFired)
+                    {
+                        _agyLongPressFired = true;
+                        _ = ViewModel?.AgyTelemetry?.ForceRefreshQuotaAsync();
+                        Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
+                    }
+                };
+            }
+
+            _agyLongPressTimer.Stop();
+            _agyLongPressTimer.Start();
+            e.Handled = true;
+        }
+
+        private void OnAgyUsagePointerReleased(object sender, PointerReleasedEventArgs e)
+        {
+            _agyLongPressTimer?.Stop();
+            bool shouldShortTap = _isAgyPointerDown && !_agyLongPressFired;
+            _isAgyPointerDown = false;
+            _agyLongPressFired = false;
+            e.Device.Capture(null);
+
+            if (shouldShortTap)
+            {
+                ViewModel?.AgyTelemetry?.CycleDisplayMode();
+                Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
+            }
+            e.Handled = true;
         }
 
         private void OnClockClicked(object sender, RoutedEventArgs e)

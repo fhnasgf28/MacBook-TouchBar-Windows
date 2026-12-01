@@ -728,30 +728,27 @@
             </Path>
           </Border>
 
-          <!-- AGY Live Usage Interactive Capsule (Tap to cycle Compact -> Breakdown -> Session) -->
-          <Border Margin="2,0" Height="26" Background="#262629" CornerRadius="8"
-                  BorderBrush="#343438" BorderThickness="1" VerticalAlignment="Center"
-                  IsVisible="{Binding ShowAgyUsageWidget}">
-            <Button Height="26" Click="OnAgyUsageClicked"
-                    BorderThickness="0" Background="Transparent" Padding="6,0"
-                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
-              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">
-                <Border Width="7" Height="7" CornerRadius="3.5"
-                        Background="{Binding AgyTelemetry.StatusDotBrush}"
-                        Opacity="{Binding AgyTelemetry.StatusDotOpacity}"
-                        VerticalAlignment="Center" Margin="0,0,5,0" />
-                <TextBlock Text="{Binding AgyTelemetry.PrimaryText}" Foreground="#F2F2F7"
+          <!-- AGY Live Quota & Usage Capsule (Short Tap = Cycle 4 Modes, Long Press 0.45s = Force Refresh Quota) -->
+          <Border Name="AgyUsageCapsuleBorder" Margin="2,0" Height="26" Padding="6,0" Background="#262629" CornerRadius="8"
+                  BorderBrush="{Binding AgyTelemetry.CapsuleBorderBrush}" BorderThickness="1" VerticalAlignment="Center"
+                  IsVisible="{Binding ShowAgyUsageWidget}"
+                  PointerPressed="OnAgyUsagePointerPressed" PointerReleased="OnAgyUsagePointerReleased">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">
+              <Border Width="7" Height="7" CornerRadius="3.5"
+                      Background="{Binding AgyTelemetry.StatusDotBrush}"
+                      Opacity="{Binding AgyTelemetry.StatusDotOpacity}"
+                      VerticalAlignment="Center" Margin="0,0,5,0" />
+              <TextBlock Text="{Binding AgyTelemetry.PrimaryText}" Foreground="{Binding AgyTelemetry.PrimaryTextBrush}"
+                         FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
+                         FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                          IsVisible="{Binding AgyTelemetry.HasSecondaryText}">
+                <Border Width="1" Height="10" Background="#3A3A3E" Margin="5,0" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding AgyTelemetry.SecondaryText}" Foreground="{Binding AgyTelemetry.SecondaryTextBrush}"
                            FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
-                           FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
-                            IsVisible="{Binding AgyTelemetry.HasSecondaryText}">
-                  <Border Width="1" Height="10" Background="#3A3A3E" Margin="5,0" VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding AgyTelemetry.SecondaryText}" Foreground="#AEAEB2"
-                             FontFamily="Segoe UI Variable Text, SF Pro Text, Segoe UI, sans-serif"
-                             FontSize="10" FontWeight="Medium" VerticalAlignment="Center" />
-                </StackPanel>
+                           FontSize="10" FontWeight="Medium" VerticalAlignment="Center" />
               </StackPanel>
-            </Button>
+            </StackPanel>
           </Border>
 
           <!-- ALWAYS-VISIBLE CONTROL STRIP BUTTONS (Group: Sliders) -->

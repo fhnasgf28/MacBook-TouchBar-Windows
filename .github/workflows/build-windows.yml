@@ -1,0 +1,61 @@
+name: Build & Test TouchBar Windows
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET Core 3.1 runtime (optional native match)
+        uses: actions/setup-dotnet@v4
+        continue-on-error: true
+        with:
+          dotnet-version: '3.1.x'
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build DFRContentHost solution (Release)
+        shell: pwsh
+        run: |
+          dotnet build DFRContentHost.sln -c Release -p:SuppressTfmSupportBuildWarnings=true
+
+      - name: Build TestLocator unit tests (Release)
+        shell: pwsh
+        run: |
+          dotnet build TestLocator/TestLocator.csproj -c Release -p:SuppressTfmSupportBuildWarnings=true
+
+      - name: Run AgyTelemetryVerifier unit tests (19 tests)
+        shell: pwsh
+        env:
+          DOTNET_ROLL_FORWARD: Major
+        run: |
+          dotnet exec TestLocator/bin/Release/netcoreapp3.1/TestLocator.dll
+
+      - name: Stage TouchBar hot-swap binaries
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/HostApp_v2 | Out-Null
+          Copy-Item DFRContentHost/bin/Release/netcoreapp3.0/DFRContentHost.dll dist/HostApp_v2/
+          Copy-Item DFRContentHost/bin/Release/netcoreapp3.0/DFRContentHost.pdb dist/HostApp_v2/
+          Copy-Item DFRContentHost/bin/Release/netcoreapp3.0/Avalonia.DfrFrameBuffer.dll dist/HostApp_v2/
+          Copy-Item TouchBarSettings/bin/Release/netcoreapp3.1/TouchBarSettings.dll dist/
+          Get-ChildItem -Recurse dist | Select-Object FullName, Length
+
+      - name: Upload DFRContentHost Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TouchBar-Windows-Build
+          path: dist/
+          retention-days: 14
