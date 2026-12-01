@@ -60,6 +60,7 @@ namespace DFRContentHost.ViewModels
         public bool IsQuotaStale => _quota.IsStaleAt(_utcNowProvider(), QuotaStaleThreshold);
 
         private bool _isQuotaRefreshing = false;
+        private bool _showSyncBanner = false;
         public bool IsQuotaRefreshing
         {
             get => _isQuotaRefreshing;
@@ -213,6 +214,7 @@ namespace DFRContentHost.ViewModels
                 {
                     if (_disposed) return;
                     IsQuotaRefreshing = true;
+                    _showSyncBanner = true;
                     RefreshVisualState();
                     InvalidateBar();
                 });
@@ -227,6 +229,7 @@ namespace DFRContentHost.ViewModels
                 {
                     if (_disposed) return;
                     IsQuotaRefreshing = false;
+                    _showSyncBanner = false;
                     if (fetched != null && fetched.HasData)
                     {
                         ApplyQuota(fetched);
@@ -244,6 +247,7 @@ namespace DFRContentHost.ViewModels
                 {
                     if (_disposed) return;
                     IsQuotaRefreshing = false;
+                    _showSyncBanner = false;
                     RefreshVisualState();
                     InvalidateBar();
                 });
@@ -345,7 +349,8 @@ namespace DFRContentHost.ViewModels
 
         public void CycleDisplayMode()
         {
-            int modeCount = _quota.HasData ? 4 : 3;
+            _showSyncBanner = false;
+            int modeCount = _quota.HasData ? 6 : 3;
             _displayMode = (_displayMode + 1) % modeCount;
             RefreshVisualState();
         }
@@ -384,7 +389,7 @@ namespace DFRContentHost.ViewModels
             DateTime nowUtc = _utcNowProvider();
             bool isStale = _quota.IsStaleAt(nowUtc, QuotaStaleThreshold);
 
-            if (_isQuotaRefreshing)
+            if (_isQuotaRefreshing && _showSyncBanner)
             {
                 PrimaryText = "AGY";
                 SecondaryText = "Sync...";
@@ -410,21 +415,18 @@ namespace DFRContentHost.ViewModels
                     break;
 
                 case 3:
-                    if (_snapshot.State == AgyAgentState.Standby && _snapshot.TotalContextTokens <= 0)
-                    {
-                        PrimaryText = "AGY";
-                        SecondaryText = "Standby";
-                    }
-                    else
-                    {
-                        PrimaryText = _snapshot.ShortModel;
-                        SecondaryText =
-                            $"In {AgyTelemetrySnapshot.FormatCompactCount(_snapshot.InputTokens)} \u00B7 " +
-                            $"C {AgyTelemetrySnapshot.FormatCompactCount(_snapshot.CacheReadTokens)} \u00B7 " +
-                            $"Out {AgyTelemetrySnapshot.FormatCompactCount(_snapshot.OutputTokens)}";
-                    }
-                    PrimaryTextBrush = BrushPrimaryDefault;
-                    SecondaryTextBrush = BrushSecondaryLegacy;
+                    // Legacy Mode 0: Compact Active Model + Total Context Tokens
+                    ApplyLegacyModeTexts(0);
+                    break;
+
+                case 4:
+                    // Legacy Mode 1: Detailed Input / Cache / Output Token Breakdown
+                    ApplyLegacyModeTexts(1);
+                    break;
+
+                case 5:
+                    // Legacy Mode 2: Session Output Tokens + Step Index
+                    ApplyLegacyModeTexts(2);
                     break;
 
                 default:
@@ -441,16 +443,22 @@ namespace DFRContentHost.ViewModels
 
         private void RefreshLegacyFormattedTexts()
         {
-            PrimaryTextBrush = BrushPrimaryDefault;
-            SecondaryTextBrush = BrushSecondaryLegacy;
-
-            if (_isQuotaRefreshing)
+            if (_isQuotaRefreshing && _showSyncBanner)
             {
                 PrimaryText = "AGY";
                 SecondaryText = "Sync...";
+                PrimaryTextBrush = BrushPrimaryDefault;
                 SecondaryTextBrush = BrushQuotaRefreshing;
                 return;
             }
+
+            ApplyLegacyModeTexts(_displayMode);
+        }
+
+        private void ApplyLegacyModeTexts(int legacyMode)
+        {
+            PrimaryTextBrush = BrushPrimaryDefault;
+            SecondaryTextBrush = BrushSecondaryLegacy;
 
             if (_snapshot.State == AgyAgentState.Standby && _snapshot.TotalContextTokens <= 0)
             {
@@ -459,7 +467,7 @@ namespace DFRContentHost.ViewModels
                 return;
             }
 
-            switch (_displayMode)
+            switch (legacyMode)
             {
                 case 1:
                     PrimaryText = _snapshot.ShortModel;

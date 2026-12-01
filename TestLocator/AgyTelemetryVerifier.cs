@@ -911,13 +911,25 @@ namespace TestLocator
             AssertEqual(vm.PrimaryText, "C/G 5h 83% (5j)", "mode-2-primary");
             AssertEqual(vm.SecondaryText, "Wk 41% (16j)", "mode-2-secondary");
 
-            // Tap 3 -> Mode 3 (Active session token breakdown preserved!)
+            // Tap 3 -> Mode 3 (Legacy Mode 0: Compact Active Model + Total Context Tokens)
             vm.CycleDisplayMode();
-            AssertEqual(vm.DisplayMode, 3, "mode-3-tokens");
+            AssertEqual(vm.DisplayMode, 3, "mode-3-legacy-compact");
             AssertEqual(vm.PrimaryText, "G4-Carbon", "mode-3-primary");
-            AssertEqual(vm.SecondaryText, "In 3.0k \u00B7 C 77.4k \u00B7 Out 374", "mode-3-secondary");
+            AssertEqual(vm.SecondaryText, "80.8k", "mode-3-secondary");
 
-            // Tap 4 -> Back to Mode 0
+            // Tap 4 -> Mode 4 (Legacy Mode 1: Detailed Token Breakdown)
+            vm.CycleDisplayMode();
+            AssertEqual(vm.DisplayMode, 4, "mode-4-legacy-breakdown");
+            AssertEqual(vm.PrimaryText, "G4-Carbon", "mode-4-primary");
+            AssertEqual(vm.SecondaryText, "In 3.0k \u00B7 C 77.4k \u00B7 Out 374", "mode-4-secondary");
+
+            // Tap 5 -> Mode 5 (Legacy Mode 2: Session Output + Step Index)
+            vm.CycleDisplayMode();
+            AssertEqual(vm.DisplayMode, 5, "mode-5-legacy-session");
+            AssertEqual(vm.PrimaryText, "Sesi", "mode-5-primary");
+            AssertEqual(vm.SecondaryText, "142.5k out \u00B7 #4240", "mode-5-secondary");
+
+            // Tap 6 -> Back to Mode 0 (Quota Glance)
             vm.CycleDisplayMode();
             AssertEqual(vm.DisplayMode, 0, "cycled-back-mode-0");
             AssertEqual(vm.PrimaryText, "G 48%\u00B786%", "cycled-back-primary");

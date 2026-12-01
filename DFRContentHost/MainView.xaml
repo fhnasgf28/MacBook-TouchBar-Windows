@@ -728,11 +728,12 @@
             </Path>
           </Border>
 
-          <!-- AGY Live Quota & Usage Capsule (Short Tap = Cycle 4 Modes, Long Press 0.45s = Force Refresh Quota) -->
+          <!-- AGY Live Quota & Usage Capsule (Short Tap = Cycle 6 Modes, Long Press 0.95s = Force Refresh Quota) -->
           <Border Name="AgyUsageCapsuleBorder" Margin="2,0" Height="26" Padding="6,0" Background="#262629" CornerRadius="8"
                   BorderBrush="{Binding AgyTelemetry.CapsuleBorderBrush}" BorderThickness="1" VerticalAlignment="Center"
                   IsVisible="{Binding ShowAgyUsageWidget}"
-                  PointerPressed="OnAgyUsagePointerPressed" PointerReleased="OnAgyUsagePointerReleased">
+                  PointerPressed="OnAgyUsagePointerPressed" PointerReleased="OnAgyUsagePointerReleased"
+                  PointerLeave="OnAgyUsagePointerLeave">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">
               <Border Width="7" Height="7" CornerRadius="3.5"
                       Background="{Binding AgyTelemetry.StatusDotBrush}"
