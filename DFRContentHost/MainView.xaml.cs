@@ -6,6 +6,7 @@ using Avalonia.Markup.Xaml;
 using DFRContentHost.Interop;
 using DFRContentHost.ViewModels;
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using WindowsInput;
 using WindowsInput.Native;
@@ -117,16 +118,35 @@ namespace DFRContentHost
             Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
         }
 
-        private Avalonia.Threading.DispatcherTimer _agyLongPressTimer;
+        private CancellationTokenSource _agyLongPressCts;
         private bool _isAgyPointerDown = false;
         private bool _agyLongPressFired = false;
+        private DateTime _agyPressDownUtc = DateTime.MinValue;
         private IPointerDevice _agyPressedDevice;
         private Border _agyPressedBorder;
+
+        public static bool ShouldTriggerAgyLongPress(bool isPointerDown, bool alreadyFired, bool isStillCaptured, double heldMs)
+        {
+            return isPointerDown && !alreadyFired && isStillCaptured && heldMs >= 850.0;
+        }
+
+        private void CancelAgyLongPressWait()
+        {
+            var cts = _agyLongPressCts;
+            _agyLongPressCts = null;
+            if (cts != null)
+            {
+                try { cts.Cancel(); } catch { }
+                try { cts.Dispose(); } catch { }
+            }
+        }
 
         private void OnAgyUsagePointerPressed(object sender, PointerPressedEventArgs e)
         {
             ViewModel?.NotifyUserActive();
             ViewModel?.Companion?.NotifyUserInteracting();
+            CancelAgyLongPressWait();
+
             if (sender is Border border)
             {
                 _agyPressedBorder = border;
@@ -136,44 +156,57 @@ namespace DFRContentHost
 
             _isAgyPointerDown = true;
             _agyLongPressFired = false;
+            _agyPressDownUtc = DateTime.UtcNow;
 
-            if (_agyLongPressTimer == null)
+            // Use Task.Delay instead of Avalonia 0.8.2 DispatcherTimer because
+            // InternalPlatformThreadingInterface.StartTimer uses TimeSpan.Zero dueTime
+            // and fires its first Tick immediately at t=0ms!
+            var cts = new CancellationTokenSource();
+            _agyLongPressCts = cts;
+            _ = RunAgyLongPressWaitAsync(cts.Token);
+            e.Handled = true;
+        }
+
+        private async Task RunAgyLongPressWaitAsync(CancellationToken token)
+        {
+            try
             {
-                _agyLongPressTimer = new Avalonia.Threading.DispatcherTimer
-                {
-                    Interval = TimeSpan.FromMilliseconds(950)
-                };
-                _agyLongPressTimer.Tick += (s, args) =>
-                {
-                    _agyLongPressTimer.Stop();
-                    bool stillHeld = _isAgyPointerDown &&
-                                     !_agyLongPressFired &&
-                                     _agyPressedDevice != null &&
-                                     _agyPressedBorder != null &&
-                                     ReferenceEquals(_agyPressedDevice.Captured, _agyPressedBorder);
-                    if (stillHeld)
-                    {
-                        _agyLongPressFired = true;
-                        _ = ViewModel?.AgyTelemetry?.ForceRefreshQuotaAsync();
-                        Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
-                    }
-                    else
-                    {
-                        _isAgyPointerDown = false;
-                        _agyPressedDevice = null;
-                        _agyPressedBorder = null;
-                    }
-                };
+                await Task.Delay(900, token).ConfigureAwait(false);
+            }
+            catch
+            {
+                return;
             }
 
-            _agyLongPressTimer.Stop();
-            _agyLongPressTimer.Start();
-            e.Handled = true;
+            if (token.IsCancellationRequested) return;
+
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (token.IsCancellationRequested) return;
+
+                double heldMs = (DateTime.UtcNow - _agyPressDownUtc).TotalMilliseconds;
+                bool isStillCaptured = _agyPressedDevice != null &&
+                                       _agyPressedBorder != null &&
+                                       ReferenceEquals(_agyPressedDevice.Captured, _agyPressedBorder);
+
+                if (ShouldTriggerAgyLongPress(_isAgyPointerDown, _agyLongPressFired, isStillCaptured, heldMs))
+                {
+                    _agyLongPressFired = true;
+                    _ = ViewModel?.AgyTelemetry?.ForceRefreshQuotaAsync();
+                    Avalonia.DfrFrameBuffer.BridgeFrameBufferPlatform.TopLevel?.Invalidate(default);
+                }
+                else if (!isStillCaptured)
+                {
+                    _isAgyPointerDown = false;
+                    _agyPressedDevice = null;
+                    _agyPressedBorder = null;
+                }
+            });
         }
 
         private void OnAgyUsagePointerReleased(object sender, PointerReleasedEventArgs e)
         {
-            _agyLongPressTimer?.Stop();
+            CancelAgyLongPressWait();
             bool shouldShortTap = _isAgyPointerDown && !_agyLongPressFired;
             _isAgyPointerDown = false;
             _agyLongPressFired = false;
@@ -193,7 +226,7 @@ namespace DFRContentHost
         {
             if (_isAgyPointerDown && (_agyPressedDevice == null || !ReferenceEquals(_agyPressedDevice.Captured, _agyPressedBorder)))
             {
-                _agyLongPressTimer?.Stop();
+                CancelAgyLongPressWait();
                 _isAgyPointerDown = false;
                 _agyLongPressFired = false;
                 _agyPressedDevice = null;

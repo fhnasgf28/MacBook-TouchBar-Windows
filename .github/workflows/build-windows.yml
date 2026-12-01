@@ -36,7 +36,7 @@ jobs:
         run: |
           dotnet build TestLocator/TestLocator.csproj -c Release -p:SuppressTfmSupportBuildWarnings=true
 
-      - name: Run AgyTelemetryVerifier unit tests (19 tests)
+      - name: Run AgyTelemetryVerifier unit tests (20 tests)
         shell: pwsh
         env:
           DOTNET_ROLL_FORWARD: Major

@@ -87,7 +87,11 @@ namespace TestLocator
             passed++;
             Console.WriteLine("[PASS] 19. ViewModelQuotaFourModesManualRefreshAndStaleFallback");
 
-            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/19)");
+            TestAgyLongPressTimingGuardPreventsImmediateZeroMsTrigger();
+            passed++;
+            Console.WriteLine("[PASS] 20. AgyLongPressTimingGuardPreventsImmediateZeroMsTrigger");
+
+            Console.WriteLine($"ALL AGY TELEMETRY TESTS PASSED ({passed}/20)");
             return 0;
         }
 
@@ -949,6 +953,18 @@ namespace TestLocator
             AssertEqual(vm.IsQuotaStale, false, "fresh-quota-clears-stale");
             AssertEqual(vm.PrimaryText, "G 55%\u00B780%", "updated-gem-pcts");
             AssertEqual(vm.SecondaryText, "C 12%\u00B735%", "updated-claude-pcts");
+        }
+
+        private static void TestAgyLongPressTimingGuardPreventsImmediateZeroMsTrigger()
+        {
+            // Regression test for Avalonia 0.8.2 DispatcherTimer TimeSpan.Zero dueTime bug
+            AssertEqual(DFRContentHost.MainView.ShouldTriggerAgyLongPress(true, false, true, 0.0), false, "zero-ms-never-triggers-long-press");
+            AssertEqual(DFRContentHost.MainView.ShouldTriggerAgyLongPress(true, false, true, 120.0), false, "short-tap-120ms-never-triggers");
+            AssertEqual(DFRContentHost.MainView.ShouldTriggerAgyLongPress(true, false, true, 849.9), false, "under-threshold-never-triggers");
+            AssertEqual(DFRContentHost.MainView.ShouldTriggerAgyLongPress(true, false, false, 950.0), false, "lost-capture-never-triggers");
+            AssertEqual(DFRContentHost.MainView.ShouldTriggerAgyLongPress(false, false, true, 950.0), false, "released-pointer-never-triggers");
+            AssertEqual(DFRContentHost.MainView.ShouldTriggerAgyLongPress(true, true, true, 950.0), false, "already-fired-never-refires");
+            AssertEqual(DFRContentHost.MainView.ShouldTriggerAgyLongPress(true, false, true, 900.0), true, "genuine-900ms-hold-triggers-sync");
         }
     }
 }
